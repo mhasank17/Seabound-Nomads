@@ -1,9 +1,24 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Plus, Edit3, Trash2, Power, CheckCircle2 } from "lucide-react";
+import {
+  AlertTriangle,
+  Plus,
+  Edit3,
+  Trash2,
+  Power,
+  CheckCircle2,
+  Loader2,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,6 +33,8 @@ import type {
   Destination,
   OptionalWaterActivityOption,
   PackageCategory,
+  PackagePricingTier,
+  PricingModel,
   TourPackage,
 } from "@/types/database";
 
@@ -25,6 +42,7 @@ interface ItineraryDraft {
   day_number: number;
   title: string;
   description: string;
+  activitiesText: string;
   meals: string;
   stay_location: string;
 }
@@ -36,23 +54,33 @@ export function PackagesManager({
   initialPackages: TourPackage[];
   destinations: Destination[];
 }) {
+  const router = useRouter();
   const [packages, setPackages] = useState<TourPackage[]>(initialPackages);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<TourPackage | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const [title, setTitle] = useState("");
   const [slug, setSlug] = useState("");
   const [destinationId, setDestinationId] = useState("");
   const [category, setCategory] = useState<PackageCategory>("Island Escape");
+  const [pricingModel, setPricingModel] = useState<PricingModel>("per_person");
+  const [packageTypeLabel, setPackageTypeLabel] = useState("");
+  const [priceUnitLabel, setPriceUnitLabel] = useState("");
   const [durationDays, setDurationDays] = useState(4);
   const [durationNights, setDurationNights] = useState(3);
   const [durationLabel, setDurationLabel] = useState("4 Days / 3 Nights");
   const [startingPrice, setStartingPrice] = useState<string>("");
   const [priceNote, setPriceNote] = useState("Confirmed upon enquiry");
+  const [pricingTiers, setPricingTiers] = useState<PackagePricingTier[]>([]);
   const [shortDesc, setShortDesc] = useState("");
   const [overview, setOverview] = useState("");
   const [accommodationInfo, setAccommodationInfo] = useState("");
   const [travelInfo, setTravelInfo] = useState("");
+  const [airfareNote, setAirfareNote] = useState("");
+  const [importantConditionsText, setImportantConditionsText] = useState("");
+  const [documentRequirementsText, setDocumentRequirementsText] = useState("");
   const [includedText, setIncludedText] = useState("");
   const [excludedText, setExcludedText] = useState("");
   const [heroImage, setHeroImage] = useState("/images/islands/bangaram.jpg");
@@ -73,15 +101,22 @@ export function PackagesManager({
     setSlug("");
     setDestinationId(destinations[0]?.id ?? "");
     setCategory("Island Escape");
+    setPricingModel("per_person");
+    setPackageTypeLabel("");
+    setPriceUnitLabel("");
     setDurationDays(4);
     setDurationNights(3);
     setDurationLabel("4 Days / 3 Nights");
     setStartingPrice("");
     setPriceNote("Confirmed upon enquiry");
+    setPricingTiers([]);
     setShortDesc("");
     setOverview("");
     setAccommodationInfo("");
     setTravelInfo("Arrival at Agatti Airport (AGX) from Kochi; Entry Permit required.");
+    setAirfareNote("");
+    setImportantConditionsText("");
+    setDocumentRequirementsText("");
     setIncludedText("Entry Permit assistance\nAirport transfers");
     setExcludedText("Commercial flights\nPersonal expenses");
     setHeroImage("/images/islands/bangaram.jpg");
@@ -95,6 +130,7 @@ export function PackagesManager({
         day_number: 1,
         title: "Arrival & Lagoon Orientation",
         description: "Arrival, permit check, and coastal check-in.",
+        activitiesText: "",
         meals: "Lunch & Dinner",
         stay_location: "Island Resort",
       },
@@ -109,15 +145,33 @@ export function PackagesManager({
     setSlug(pkg.slug);
     setDestinationId(pkg.destination_id ?? "");
     setCategory(pkg.category);
+    setPricingModel(pkg.pricing_model ?? "per_person");
+    setPackageTypeLabel(pkg.package_type_label ?? "");
+    setPriceUnitLabel(pkg.price_unit_label ?? "");
     setDurationDays(pkg.duration_days);
     setDurationNights(pkg.duration_nights);
     setDurationLabel(pkg.duration_label);
     setStartingPrice(pkg.starting_price !== null ? String(pkg.starting_price) : "");
     setPriceNote(pkg.price_note);
+    setPricingTiers(
+      (pkg.pricing_tiers ?? []).map((tier) => ({
+        name: tier.name,
+        adult_price: tier.adult_price,
+        child_price: tier.child_price ?? "",
+        adult_min_price: tier.adult_min_price,
+        adult_max_price: tier.adult_max_price,
+        child_price_amount: tier.child_price_amount,
+        room_type: tier.room_type,
+        highlight: tier.highlight ?? "",
+      }))
+    );
     setShortDesc(pkg.short_description);
     setOverview(pkg.overview);
     setAccommodationInfo(pkg.accommodation_info);
     setTravelInfo(pkg.travel_info);
+    setAirfareNote(pkg.airfare_note ?? "");
+    setImportantConditionsText((pkg.important_conditions ?? []).join("\n"));
+    setDocumentRequirementsText((pkg.document_requirements ?? []).join("\n"));
     setIncludedText((pkg.included_services ?? []).join("\n"));
     setExcludedText((pkg.excluded_services ?? []).join("\n"));
     setHeroImage(pkg.hero_image);
@@ -144,6 +198,7 @@ export function PackagesManager({
           day_number: d.day_number,
           title: d.title,
           description: d.description,
+          activitiesText: (d.activities ?? []).join("\n"),
           meals: d.meals ?? "",
           stay_location: d.stay_location ?? "",
         }))
@@ -157,20 +212,68 @@ export function PackagesManager({
     setSaving(true);
     setMessage(null);
 
+    const parsedConditions = importantConditionsText
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const parsedDocReqs = documentRequirementsText
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const parsedItineraries = itineraries.map((day) => ({
+      day_number: day.day_number,
+      title: day.title,
+      description: day.description,
+      activities: day.activitiesText
+        .split("\n")
+        .map((s) => s.trim())
+        .filter(Boolean),
+      meals: day.meals,
+      stay_location: day.stay_location,
+    }));
+
+    const cleanTiers = pricingTiers.map((tier) => ({
+      name: tier.name,
+      adult_price: tier.adult_price,
+      child_price: tier.child_price || undefined,
+      adult_min_price:
+        tier.adult_min_price !== undefined && !Number.isNaN(tier.adult_min_price)
+          ? Number(tier.adult_min_price)
+          : undefined,
+      adult_max_price:
+        tier.adult_max_price !== undefined && !Number.isNaN(tier.adult_max_price)
+          ? Number(tier.adult_max_price)
+          : undefined,
+      child_price_amount:
+        tier.child_price_amount !== undefined && !Number.isNaN(tier.child_price_amount)
+          ? Number(tier.child_price_amount)
+          : undefined,
+      room_type: tier.room_type,
+      highlight: tier.highlight || undefined,
+    }));
+
+    const resolvedSlug = slug || slugify(title);
     const payload = {
       title,
-      slug: slug || slugify(title),
+      slug: resolvedSlug,
       destination_id: destinationId || null,
       category,
+      package_type_label: packageTypeLabel.trim() || null,
+      pricing_model: pricingModel,
+      price_unit_label: priceUnitLabel.trim() || null,
       duration_days: Number(durationDays),
       duration_nights: Number(durationNights),
       duration_label: durationLabel,
       starting_price: startingPrice.trim() ? Number(startingPrice) : null,
       price_note: priceNote,
+      pricing_tiers: cleanTiers,
       short_description: shortDesc,
       overview,
       accommodation_info: accommodationInfo,
       travel_info: travelInfo,
+      airfare_note: airfareNote.trim() || null,
+      important_conditions: parsedConditions,
+      document_requirements: parsedDocReqs,
       included_services: includedText
         .split("\n")
         .map((s) => s.trim())
@@ -204,7 +307,7 @@ export function PackagesManager({
         .split("\n")
         .map((s) => s.trim())
         .filter(Boolean),
-      itineraries,
+      itineraries: parsedItineraries,
       is_featured: isFeatured,
       is_active: isActive,
       is_sample: isSample,
@@ -218,9 +321,70 @@ export function PackagesManager({
       return;
     }
 
-    setMessage("Package saved successfully.");
+    const updatedDest = destinations.find((d) => d.id === destinationId) ?? null;
+    const savedRecord: TourPackage = {
+      id: res.id ?? editingId ?? resolvedSlug,
+      slug: resolvedSlug,
+      title,
+      destination_id: destinationId || null,
+      destination: updatedDest
+        ? { id: updatedDest.id, slug: updatedDest.slug, name: updatedDest.name }
+        : null,
+      category,
+      package_type_label: payload.package_type_label,
+      pricing_model: pricingModel,
+      price_unit_label: payload.price_unit_label,
+      duration_days: payload.duration_days,
+      duration_nights: payload.duration_nights,
+      duration_label: payload.duration_label,
+      starting_price: payload.starting_price,
+      price_note: payload.price_note,
+      pricing_tiers: cleanTiers,
+      short_description: payload.short_description,
+      overview: payload.overview,
+      accommodation_info: payload.accommodation_info,
+      travel_info: payload.travel_info,
+      airfare_note: payload.airfare_note,
+      important_conditions: parsedConditions,
+      document_requirements: parsedDocReqs,
+      included_services: payload.included_services,
+      excluded_services: payload.excluded_services,
+      optional_activities: payload.optional_activities,
+      hero_image: payload.hero_image,
+      is_featured: payload.is_featured,
+      is_active: payload.is_active,
+      is_sample: payload.is_sample,
+      package_images: payload.gallery_images.map((url, idx) => ({
+        id: `img-${idx}`,
+        package_id: res.id ?? editingId ?? "",
+        image_url: url,
+        alt_text: title,
+        display_order: idx + 1,
+      })),
+      itineraries: parsedItineraries.map((day, idx) => ({
+        id: `day-${idx + 1}`,
+        package_id: res.id ?? editingId ?? "",
+        day_number: day.day_number,
+        title: day.title,
+        description: day.description,
+        activities: day.activities,
+        meals: day.meals || null,
+        stay_location: day.stay_location || null,
+      })),
+    };
+
+    setPackages((prev) =>
+      editingId
+        ? prev.map((p) => (p.id === editingId ? savedRecord : p))
+        : [savedRecord, ...prev]
+    );
+    setMessage(
+      res.warning
+        ? `Package saved with note: ${res.warning}`
+        : "Package saved successfully."
+    );
     setShowForm(false);
-    window.location.reload();
+    router.refresh();
   }
 
   async function handleToggleActive(pkg: TourPackage) {
@@ -229,15 +393,24 @@ export function PackagesManager({
       setPackages((prev) =>
         prev.map((p) => (p.id === pkg.id ? { ...p, is_active: !pkg.is_active } : p))
       );
+      router.refresh();
     }
   }
 
-  async function handleDelete(id: string) {
-    if (!confirm("Delete this tour package permanently?")) return;
-    const res = await deletePackageAction(id);
-    if (!res.error) {
-      setPackages((prev) => prev.filter((p) => p.id !== id));
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    const res = await deletePackageAction(deleteTarget.id);
+    setDeleting(false);
+    if (res.error) {
+      setMessage(`Error: ${res.error}`);
+      setDeleteTarget(null);
+      return;
     }
+    setPackages((prev) => prev.filter((p) => p.id !== deleteTarget.id));
+    setMessage(`Deleted package "${deleteTarget.title}".`);
+    setDeleteTarget(null);
+    router.refresh();
   }
 
   return (
@@ -418,6 +591,242 @@ export function PackagesManager({
                 rows={2}
                 value={travelInfo}
                 onChange={(e) => setTravelInfo(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-[#D9DED5] pt-4">
+            <div className="space-y-1.5">
+              <Label>Pricing Model</Label>
+              <select
+                value={pricingModel}
+                onChange={(e) => setPricingModel(e.target.value as PricingModel)}
+                className="flex h-11 w-full rounded-xl border border-[#D9DED5] bg-[#FAF8F0] px-3 text-sm text-[#252C2D]"
+              >
+                <option value="per_person">Per Person (with optional Standard / Premium tiers)</option>
+                <option value="per_couple">Per Couple (flat rate for two people)</option>
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Package Type Badge (optional)</Label>
+              <Input
+                placeholder="e.g., Couple / Romantic Getaway"
+                value={packageTypeLabel}
+                onChange={(e) => setPackageTypeLabel(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Price Unit Label (optional)</Label>
+              <Input
+                placeholder={pricingModel === "per_couple" ? "for two people" : "/ person"}
+                value={priceUnitLabel}
+                onChange={(e) => setPriceUnitLabel(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>Airfare Disclosure Note (optional)</Label>
+            <Input
+              placeholder="e.g., Flight fares to/from Agatti (AGX) are unconfirmed until quoted."
+              value={airfareNote}
+              onChange={(e) => setAirfareNote(e.target.value)}
+            />
+          </div>
+
+          {/* Standard / Premium Pricing Tiers Builder */}
+          <div className="space-y-3 border-t border-[#D9DED5] pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <Label>Accommodation &amp; Tariff Tiers (Standard / Premium)</Label>
+                <p className="text-[11px] text-[#252C2D]/65">
+                  Configure selectable stay tiers (e.g., Standard AC Room, Premium Beachfront Resort).
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  setPricingTiers((prev) => [
+                    ...prev,
+                    {
+                      name: prev.length === 0 ? "Standard" : "Premium",
+                      adult_price: "",
+                      child_price: "",
+                      room_type: "",
+                      highlight: "",
+                    },
+                  ])
+                }
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add Pricing Tier
+              </Button>
+            </div>
+
+            {pricingTiers.map((tier, tIdx) => (
+              <div
+                key={tIdx}
+                className="rounded-2xl border border-[#D9DED5] bg-[#E3F3F8]/45 p-4 space-y-3"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-[#173F46]">
+                    Tier {tIdx + 1}: {tier.name || "Untitled Tier"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPricingTiers((prev) => prev.filter((_, i) => i !== tIdx))
+                    }
+                    className="text-xs text-red-600 hover:underline cursor-pointer"
+                  >
+                    Remove Tier
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <Input
+                    placeholder="Tier name (e.g. Standard)"
+                    value={tier.name}
+                    onChange={(e) =>
+                      setPricingTiers((prev) =>
+                        prev.map((item, i) =>
+                          i === tIdx ? { ...item, name: e.target.value } : item
+                        )
+                      )
+                    }
+                  />
+                  <Input
+                    placeholder="Room type (e.g. Standard AC Room)"
+                    value={tier.room_type}
+                    onChange={(e) =>
+                      setPricingTiers((prev) =>
+                        prev.map((item, i) =>
+                          i === tIdx ? { ...item, room_type: e.target.value } : item
+                        )
+                      )
+                    }
+                  />
+                  <Input
+                    placeholder="Adult display (e.g. ₹29,999 per person)"
+                    value={tier.adult_price}
+                    onChange={(e) =>
+                      setPricingTiers((prev) =>
+                        prev.map((item, i) =>
+                          i === tIdx ? { ...item, adult_price: e.target.value } : item
+                        )
+                      )
+                    }
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                  <Input
+                    placeholder="Child 4–8 display (optional)"
+                    value={tier.child_price ?? ""}
+                    onChange={(e) =>
+                      setPricingTiers((prev) =>
+                        prev.map((item, i) =>
+                          i === tIdx ? { ...item, child_price: e.target.value } : item
+                        )
+                      )
+                    }
+                  />
+                  <Input
+                    type="number"
+                    min={0}
+                    placeholder="Adult Min (INR)"
+                    value={tier.adult_min_price ?? ""}
+                    onChange={(e) =>
+                      setPricingTiers((prev) =>
+                        prev.map((item, i) =>
+                          i === tIdx
+                            ? {
+                                ...item,
+                                adult_min_price: e.target.value
+                                  ? Number(e.target.value)
+                                  : undefined,
+                              }
+                            : item
+                        )
+                      )
+                    }
+                  />
+                  <Input
+                    type="number"
+                    min={0}
+                    placeholder="Adult Max (INR)"
+                    value={tier.adult_max_price ?? ""}
+                    onChange={(e) =>
+                      setPricingTiers((prev) =>
+                        prev.map((item, i) =>
+                          i === tIdx
+                            ? {
+                                ...item,
+                                adult_max_price: e.target.value
+                                  ? Number(e.target.value)
+                                  : undefined,
+                              }
+                            : item
+                        )
+                      )
+                    }
+                  />
+                  <Input
+                    type="number"
+                    min={0}
+                    placeholder="Child Amount (INR)"
+                    value={tier.child_price_amount ?? ""}
+                    onChange={(e) =>
+                      setPricingTiers((prev) =>
+                        prev.map((item, i) =>
+                          i === tIdx
+                            ? {
+                                ...item,
+                                child_price_amount: e.target.value
+                                  ? Number(e.target.value)
+                                  : undefined,
+                              }
+                            : item
+                        )
+                      )
+                    }
+                  />
+                </div>
+
+                <Input
+                  placeholder="Tier highlight / resort note (optional)"
+                  value={tier.highlight ?? ""}
+                  onChange={(e) =>
+                    setPricingTiers((prev) =>
+                      prev.map((item, i) =>
+                        i === tIdx ? { ...item, highlight: e.target.value } : item
+                      )
+                    )
+                  }
+                />
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label>Important Conditions (one per line)</Label>
+              <Textarea
+                rows={3}
+                placeholder="Itinerary may change due to weather or permit schedules..."
+                value={importantConditionsText}
+                onChange={(e) => setImportantConditionsText(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Identity &amp; Permit Documents (one per line)</Label>
+              <Textarea
+                rows={3}
+                placeholder="Valid government photo ID, passport photo, confirmed travel details..."
+                value={documentRequirementsText}
+                onChange={(e) => setDocumentRequirementsText(e.target.value)}
               />
             </div>
           </div>
@@ -659,6 +1068,7 @@ export function PackagesManager({
                       day_number: prev.length + 1,
                       title: "",
                       description: "",
+                      activitiesText: "",
                       meals: "",
                       stay_location: "",
                     },
@@ -730,12 +1140,24 @@ export function PackagesManager({
                 </div>
                 <Textarea
                   rows={2}
-                  placeholder="Activities and schedule for this day..."
+                  placeholder="Summary paragraph for this day..."
                   value={day.description}
                   onChange={(e) =>
                     setItineraries((prev) =>
                       prev.map((d, i) =>
                         i === idx ? { ...d, description: e.target.value } : d
+                      )
+                    )
+                  }
+                />
+                <Textarea
+                  rows={2}
+                  placeholder="Day bullet activities (one per line, optional)"
+                  value={day.activitiesText}
+                  onChange={(e) =>
+                    setItineraries((prev) =>
+                      prev.map((d, i) =>
+                        i === idx ? { ...d, activitiesText: e.target.value } : d
                       )
                     )
                   }
@@ -831,7 +1253,7 @@ export function PackagesManager({
                 size="sm"
                 variant="ghost"
                 className="text-red-600 hover:bg-red-50"
-                onClick={() => handleDelete(pkg.id)}
+                onClick={() => setDeleteTarget(pkg)}
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 Delete
@@ -840,6 +1262,51 @@ export function PackagesManager({
           </div>
         ))}
       </div>
+
+      <Dialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-red-700">
+              <AlertTriangle className="h-5 w-5 shrink-0" />
+              Delete Tour Package
+            </DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-[#252C2D]/85 leading-relaxed">
+            Permanently delete <strong>{deleteTarget?.title}</strong>? This removes the
+            package, gallery images, and itinerary days from the database.
+          </p>
+          <div className="mt-4 flex justify-end gap-2.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={deleting}
+              onClick={() => setDeleteTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={deleting}
+              onClick={confirmDelete}
+            >
+              {deleting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Trash2 className="h-4 w-4" />
+              )}
+              Delete Permanently
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

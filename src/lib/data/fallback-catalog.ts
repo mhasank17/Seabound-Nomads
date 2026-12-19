@@ -633,7 +633,7 @@ export const SAMPLE_PACKAGES: TourPackage[] = [
     accommodation_info:
       "3 nights cozy Homestay accommodation at Agatti Island with welcome refreshments and full-day island meals included for the couple.",
     travel_info:
-      "Pickup from and drop-off at Agatti Island Airport (AGX) are included. Permit assistance is included once verified guest IDs, Police Clearance Certificate (PCC), and confirmed travel details are shared upon enquiry.",
+      "Pickup from and drop-off at Agatti Island Airport (AGX) are included. Permit assistance is included once verified guest IDs and confirmed travel details are shared upon enquiry (whether a Police Clearance Certificate (PCC) is requested for this homestay package is currently awaiting agency confirmation against simplified Tourist e-Permit rules).",
     important_conditions: [
       "Itinerary may change due to weather, government regulations or water-sports availability.",
       "Activities may be rescheduled for safety.",
@@ -641,7 +641,7 @@ export const SAMPLE_PACKAGES: TourPackage[] = [
     ],
     document_requirements: [
       "Valid government-issued photo identity proof (Aadhaar Card, Passport, or Voter ID) for both guests.",
-      "Mandatory Police Clearance Certificate (PCC) from your local police jurisdiction required for Lakshadweep Entry Permit processing.",
+      "Police Clearance Certificate (PCC) applicability: noted in the original Couple Package PDF; currently awaiting agency confirmation against simplified Tourist e-Permit rules on lak.e-permit.utl.gov.in (confirmed during enquiry review).",
       "Confirmed flight or passenger vessel itinerary to coordinate Entry Permit dates and Agatti Airport pickup/drop-off.",
     ],
     included_services: [

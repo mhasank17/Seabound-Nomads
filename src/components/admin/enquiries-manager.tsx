@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import {
+  AlertTriangle,
   CheckCircle2,
   Loader2,
   RefreshCw,
@@ -10,6 +11,12 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -21,26 +28,44 @@ import {
 } from "@/lib/package-pricing";
 import { formatDateDisplay, formatINR } from "@/lib/utils";
 import type {
+  Booking,
   Enquiry,
   EnquiryStatus,
   NotificationLog,
   SelectedOptionalActivity,
 } from "@/types/database";
 
+type BookingNoteSummary = Pick<
+  Booking,
+  "id" | "enquiry_id" | "booking_reference" | "confirmed_price_note" | "status"
+>;
+
 export function EnquiriesManager({
   initialEnquiries,
   initialLogs,
+  initialBookings = [],
 }: {
   initialEnquiries: Enquiry[];
   initialLogs: NotificationLog[];
+  initialBookings?: BookingNoteSummary[];
 }) {
   const [enquiries, setEnquiries] = useState<Enquiry[]>(initialEnquiries);
   const [logs, setLogs] = useState<NotificationLog[]>(initialLogs);
+  const [bookingNotesMap, setBookingNotesMap] = useState<Record<string, string>>(() => {
+    const map: Record<string, string> = {};
+    for (const b of initialBookings) {
+      if (b.confirmed_price_note) {
+        map[b.enquiry_id] = b.confirmed_price_note;
+      }
+    }
+    return map;
+  });
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [selectedId, setSelectedId] = useState<string | null>(
     initialEnquiries[0]?.id ?? null
   );
+  const [rejectConfirmOpen, setRejectConfirmOpen] = useState(false);
 
   const selected = useMemo(
     () => enquiries.find((e) => e.id === selectedId) ?? null,
@@ -50,7 +75,9 @@ export function EnquiriesManager({
   const [adminNotes, setAdminNotes] = useState<string>(
     selected?.admin_notes ?? ""
   );
-  const [priceNote, setPriceNote] = useState<string>("");
+  const [priceNote, setPriceNote] = useState<string>(() =>
+    selected ? bookingNotesMap[selected.id] ?? "" : ""
+  );
   const [quotedActivityMap, setQuotedActivityMap] = useState<
     Record<string, string>
   >(() => {
@@ -86,7 +113,7 @@ export function EnquiriesManager({
   function handleSelect(enq: Enquiry) {
     setSelectedId(enq.id);
     setAdminNotes(enq.admin_notes ?? "");
-    setPriceNote("");
+    setPriceNote(bookingNotesMap[enq.id] ?? "");
     const nextQuotes: Record<string, string> = {};
     for (const act of enq.selected_optional_activities ?? []) {
       const val = act.quoted_unit_price ?? act.unit_price;
@@ -96,6 +123,7 @@ export function EnquiriesManager({
     }
     setQuotedActivityMap(nextQuotes);
     setFeedback(null);
+    setRejectConfirmOpen(false);
   }
 
   function buildUpdatedActivitiesPayload(
@@ -128,15 +156,25 @@ export function EnquiriesManager({
       selected.selected_optional_activities
     );
     try {
+      const trimmedPriceNote = priceNote.trim();
       const res = await updateEnquiryStatusAction(selected.id, {
         status: newStatus,
         adminNotes,
-        confirmedPriceNote: priceNote || null,
+        confirmedPriceNote:
+          newStatus === "confirmed" || trimmedPriceNote.length > 0
+            ? trimmedPriceNote || null
+            : undefined,
         selectedOptionalActivities: updatedActivities,
       });
       if (res.error) {
         setFeedback(`Error: ${res.error}`);
         return;
+      }
+      if (newStatus === "confirmed" || trimmedPriceNote.length > 0) {
+        setBookingNotesMap((prev) => ({
+          ...prev,
+          [selected.id]: trimmedPriceNote,
+        }));
       }
       setEnquiries((prev) =>
         prev.map((item) =>
@@ -151,7 +189,8 @@ export function EnquiriesManager({
             : item
         )
       );
-      setFeedback(`Updated status to "${newStatus}" and saved activity quotes.`);
+      setRejectConfirmOpen(false);
+      setFeedback(`Updated status to "${newStatus}" and saved notes & quotes.`);
     } finally {
       setSaving(false);
     }
@@ -159,30 +198,37 @@ export function EnquiriesManager({
 
   async function handleRetryNotification(logId: string) {
     setRetryingLogId(logId);
+    setFeedback(null);
     try {
       const res = await fetch("/api/admin/notifications/retry", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ logId }),
       });
-      const json = (await res.json()) as {
+      const json = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
+        error?: string;
         outcome?: { status: "sent" | "failed" | "skipped"; errorMessage?: string };
       };
-      if (res.ok && json.outcome) {
-        setLogs((prev) =>
-          prev.map((l) =>
-            l.id === logId
-              ? {
-                  ...l,
-                  status: json.outcome!.status,
-                  error_message: json.outcome!.errorMessage ?? null,
-                  attempts: l.attempts + 1,
-                }
-              : l
-          )
-        );
+      if (!res.ok || !json.outcome) {
+        setFeedback(`Error: ${json.error || "Could not retry notification."}`);
+        return;
       }
+      setLogs((prev) =>
+        prev.map((l) =>
+          l.id === logId
+            ? {
+                ...l,
+                status: json.outcome!.status,
+                error_message: json.outcome!.errorMessage ?? null,
+                attempts: l.attempts + 1,
+              }
+            : l
+        )
+      );
+      setFeedback(`Notification retry result: "${json.outcome.status}".`);
+    } catch {
+      setFeedback("Error: Network error while retrying notification.");
     } finally {
       setRetryingLogId(null);
     }
@@ -506,7 +552,15 @@ export function EnquiriesManager({
             </div>
 
             {feedback && (
-              <p className="text-xs font-semibold text-[#173F46]">{feedback}</p>
+              <p
+                role="status"
+                aria-live="polite"
+                className={`text-xs font-semibold ${
+                  feedback.startsWith("Error:") ? "text-red-700" : "text-[#173F46]"
+                }`}
+              >
+                {feedback}
+              </p>
             )}
 
             <div className="grid grid-cols-2 gap-2.5">
@@ -530,7 +584,7 @@ export function EnquiriesManager({
                 variant="destructive"
                 size="sm"
                 disabled={saving}
-                onClick={() => handleStatusChange("rejected")}
+                onClick={() => setRejectConfirmOpen(true)}
               >
                 <XCircle className="h-4 w-4" />
                 Reject Enquiry
@@ -573,6 +627,12 @@ export function EnquiriesManager({
                     <div className="min-w-0">
                       <span className="font-semibold uppercase text-[#173F46]">
                         {log.channel}
+                        {log.channel === "email"
+                          ? log.recipient?.toLowerCase() ===
+                            selected.email?.toLowerCase()
+                            ? " (Customer Receipt)"
+                            : " (Admin)"
+                          : ""}
                       </span>{" "}
                       <span className="text-[#252C2D]/65">({log.status})</span>
                       {log.error_message && (
@@ -608,6 +668,50 @@ export function EnquiriesManager({
           </div>
         )}
       </div>
+
+      <Dialog open={rejectConfirmOpen} onOpenChange={setRejectConfirmOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-red-700">
+              <AlertTriangle className="h-5 w-5 shrink-0" />
+              Confirm Enquiry Rejection
+            </DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-[#252C2D]/85 leading-relaxed">
+            Reject enquiry{" "}
+            <strong className="font-mono text-[#173F46]">
+              {selected?.reference_number}
+            </strong>{" "}
+            for <strong>{selected?.full_name}</strong>? Any linked confirmed booking
+            will also be marked cancelled.
+          </p>
+          <div className="mt-4 flex justify-end gap-2.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={saving}
+              onClick={() => setRejectConfirmOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={saving}
+              onClick={() => handleStatusChange("rejected")}
+            >
+              {saving ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <XCircle className="h-4 w-4" />
+              )}
+              Yes, Reject Enquiry
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

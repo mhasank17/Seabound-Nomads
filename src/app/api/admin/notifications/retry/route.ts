@@ -4,6 +4,7 @@ import {
   createServerSupabaseClient,
 } from "@/lib/supabase/server";
 import {
+  sendCustomerEnquiryReceiptEmail,
   sendEnquiryEmailNotification,
   sendEnquiryWhatsAppNotification,
 } from "@/lib/notifications";
@@ -59,15 +60,28 @@ export async function POST(request: NextRequest) {
       email: enq.email,
       packageTitle: enq.package_title_snapshot,
       destinationName: enq.destination_name,
+      selectedAccommodation: enq.selected_accommodation,
+      selectedOptionalActivities: enq.selected_optional_activities,
+      packagePriceLabel: enq.package_price_label,
+      activitiesSubtotal: enq.activities_subtotal,
+      estimatedTotalLabel: enq.estimated_total_label,
       preferredDate: enq.preferred_date,
       adults: enq.adults,
       children: enq.children,
       additionalRequirements: enq.additional_requirements,
     };
 
+    const isCustomerReceipt =
+      logRow.channel === "email" &&
+      typeof logRow.recipient === "string" &&
+      typeof enq.email === "string" &&
+      logRow.recipient.trim().toLowerCase() === enq.email.trim().toLowerCase();
+
     const outcome =
       logRow.channel === "email"
-        ? await sendEnquiryEmailNotification(payload)
+        ? isCustomerReceipt
+          ? await sendCustomerEnquiryReceiptEmail(payload)
+          : await sendEnquiryEmailNotification(payload)
         : await sendEnquiryWhatsAppNotification(payload);
 
     await adminClient

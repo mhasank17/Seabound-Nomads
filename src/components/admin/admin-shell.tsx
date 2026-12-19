@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   BarChart3,
   BedDouble,
@@ -12,6 +12,7 @@ import {
   Inbox,
   LayoutDashboard,
   LogOut,
+  Mail,
   MapPin,
   Menu,
   Package,
@@ -24,6 +25,7 @@ import { cn } from "@/lib/utils";
 const ADMIN_NAV = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
   { href: "/admin/enquiries", label: "Enquiries & Bookings", icon: Inbox },
+  { href: "/admin/messages", label: "Contact Messages", icon: Mail },
   { href: "/admin/destinations", label: "Destinations", icon: MapPin },
   { href: "/admin/packages", label: "Tour Packages", icon: Package },
   { href: "/admin/hotels", label: "Hotels & Resorts", icon: BedDouble },
@@ -43,6 +45,15 @@ export function AdminShell({
 }) {
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSidebarOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [sidebarOpen]);
 
   const navContent = (
     <div className="flex h-full flex-col justify-between p-5">
@@ -131,6 +142,7 @@ export function AdminShell({
           onClick={() => setSidebarOpen((p) => !p)}
           className="rounded-lg p-2 hover:bg-[#91BFA9]/15"
           aria-label="Toggle admin sidebar"
+          aria-expanded={sidebarOpen}
         >
           {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>

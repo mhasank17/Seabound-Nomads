@@ -7,6 +7,7 @@ export function AbstractOceanHeroBg({
 }) {
   return (
     <section
+      id="home-hero-section"
       className="relative overflow-hidden bg-[#DCF0F2]"
       style={{
         backgroundImage: "url('/images/beach-background.webp')",

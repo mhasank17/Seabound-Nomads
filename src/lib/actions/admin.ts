@@ -146,16 +146,21 @@ export async function updateEnquiryStatusAction(
   if (parsed.data.status === "confirmed") {
     const { data: existingBooking } = await db
       .from("bookings")
-      .select("id")
+      .select("id, confirmed_price_note")
       .eq("enquiry_id", enquiryId)
       .maybeSingle();
+
+    const nextConfirmedPriceNote =
+      parsed.data.confirmedPriceNote !== undefined
+        ? parsed.data.confirmedPriceNote || null
+        : existingBooking?.confirmed_price_note ?? null;
 
     if (existingBooking) {
       await db
         .from("bookings")
         .update({
           status: "confirmed",
-          confirmed_price_note: parsed.data.confirmedPriceNote ?? null,
+          confirmed_price_note: nextConfirmedPriceNote,
           confirmed_by: user.id,
           internal_notes: parsed.data.adminNotes ?? null,
         })
@@ -170,7 +175,7 @@ export async function updateEnquiryStatusAction(
         adults: enquiry.adults,
         children: enquiry.children,
         status: "confirmed",
-        confirmed_price_note: parsed.data.confirmedPriceNote ?? null,
+        confirmed_price_note: nextConfirmedPriceNote,
         confirmed_by: user.id,
         internal_notes: parsed.data.adminNotes ?? null,
       });
@@ -232,38 +237,99 @@ export async function upsertPackageAction(id: string | null, rawInput: unknown) 
     return { error: parsed.error.issues[0]?.message || "Invalid package data." };
   }
 
-  const { itineraries, gallery_images, ...pkgData } = parsed.data;
+  const {
+    itineraries,
+    gallery_images,
+    package_type_label,
+    pricing_model,
+    price_unit_label,
+    pricing_tiers,
+    airfare_note,
+    important_conditions,
+    document_requirements,
+    ...basePkgData
+  } = parsed.data;
 
+  const fullPkgData = {
+    ...basePkgData,
+    package_type_label: package_type_label || null,
+    pricing_model: pricing_model ?? "per_person",
+    price_unit_label: price_unit_label || null,
+    pricing_tiers: (pricing_tiers ?? []).map((tier) => ({
+      ...tier,
+      child_price: tier.child_price || undefined,
+      highlight: tier.highlight || undefined,
+    })),
+    airfare_note: airfare_note || null,
+    important_conditions: important_conditions ?? [],
+    document_requirements: document_requirements ?? [],
+  };
+
+  let schemaWarning: string | null = null;
   let packageId = id;
-  if (packageId) {
-    const { error } = await db
-      .from("packages")
-      .update(pkgData)
-      .eq("id", packageId);
-    if (error) return { error: error.message };
-  } else {
+
+  const savePkg = async (payload: Record<string, unknown>) => {
+    if (packageId) {
+      const { error } = await db
+        .from("packages")
+        .update(payload)
+        .eq("id", packageId);
+      return { id: packageId, error };
+    }
     const { data, error } = await db
       .from("packages")
-      .insert(pkgData)
+      .insert(payload)
       .select("id")
       .single();
-    if (error || !data) return { error: error?.message || "Failed to create package" };
-    packageId = data.id;
+    return { id: data?.id ?? null, error };
+  };
+
+  let pkgResult = await savePkg(fullPkgData);
+  if (
+    pkgResult.error &&
+    (pkgResult.error.code === "42703" || pkgResult.error.code === "PGRST204")
+  ) {
+    schemaWarning =
+      "Core package fields saved, but pricing tiers / conditions columns require applying supabase/migrations/20261218_package_tiers_and_conditions.sql.";
+    pkgResult = await savePkg(basePkgData);
   }
+
+  if (pkgResult.error || !pkgResult.id) {
+    return { error: pkgResult.error?.message || "Failed to save package" };
+  }
+  packageId = pkgResult.id;
 
   if (itineraries && packageId) {
     await db.from("itineraries").delete().eq("package_id", packageId);
     if (itineraries.length > 0) {
-      await db.from("itineraries").insert(
-        itineraries.map((day) => ({
-          package_id: packageId,
-          day_number: day.day_number,
-          title: day.title,
-          description: day.description,
-          meals: day.meals ?? null,
-          stay_location: day.stay_location ?? null,
-        }))
-      );
+      const fullDays = itineraries.map((day) => ({
+        package_id: packageId,
+        day_number: day.day_number,
+        title: day.title,
+        description: day.description,
+        activities: day.activities ?? [],
+        meals: day.meals ?? null,
+        stay_location: day.stay_location ?? null,
+      }));
+      const { error: itinErr } = await db.from("itineraries").insert(fullDays);
+      if (
+        itinErr &&
+        (itinErr.code === "42703" || itinErr.code === "PGRST204")
+      ) {
+        schemaWarning =
+          schemaWarning ??
+          "Core itinerary saved, but per-day activities bullets require applying supabase/migrations/20261218_package_tiers_and_conditions.sql.";
+        await db.from("itineraries").insert(
+          itineraries.map((day) => ({
+            package_id: packageId,
+            day_number: day.day_number,
+            title: day.title,
+            description: day.description,
+            meals: day.meals ?? null,
+            stay_location: day.stay_location ?? null,
+          }))
+        );
+      }
     }
   }
 
@@ -274,7 +340,7 @@ export async function upsertPackageAction(id: string | null, rawInput: unknown) 
         gallery_images.map((url, idx) => ({
           package_id: packageId,
           image_url: url,
-          alt_text: pkgData.title,
+          alt_text: basePkgData.title,
           display_order: idx + 1,
         }))
       );
@@ -283,9 +349,9 @@ export async function upsertPackageAction(id: string | null, rawInput: unknown) 
 
   revalidatePath("/");
   revalidatePath("/packages");
-  revalidatePath(`/packages/${pkgData.slug}`);
+  revalidatePath(`/packages/${basePkgData.slug}`);
   revalidatePath("/admin/packages");
-  return { ok: true, id: packageId };
+  return { ok: true, id: packageId, warning: schemaWarning };
 }
 
 export async function togglePackageActiveAction(id: string, isActive: boolean) {
@@ -376,11 +442,15 @@ export async function updateContactMessageStatusAction(
   status: "new" | "read" | "replied"
 ) {
   const { db } = await requireAdmin();
+  if (!["new", "read", "replied"].includes(status)) {
+    return { error: "Invalid message status." };
+  }
   const { error } = await db
     .from("contact_messages")
     .update({ status })
     .eq("id", id);
   if (error) return { error: error.message };
   revalidatePath("/admin");
+  revalidatePath("/admin/messages");
   return { ok: true };
 }

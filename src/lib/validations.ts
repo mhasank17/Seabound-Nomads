@@ -137,6 +137,17 @@ export const destinationInputSchema = z.object({
   display_order: z.coerce.number().int().min(0).default(0),
 });
 
+export const packagePricingTierSchema = z.object({
+  name: z.string().trim().min(1, "Tier name is required").max(80),
+  adult_price: z.string().trim().min(1, "Adult tariff display is required").max(120),
+  child_price: z.string().trim().max(120).optional().or(z.literal("")),
+  adult_min_price: z.coerce.number().nonnegative().optional(),
+  adult_max_price: z.coerce.number().nonnegative().optional(),
+  child_price_amount: z.coerce.number().nonnegative().optional(),
+  room_type: z.string().trim().min(1, "Room type is required").max(160),
+  highlight: z.string().trim().max(240).optional().or(z.literal("")),
+});
+
 export const packageInputSchema = z.object({
   title: z.string().trim().min(3).max(180),
   slug: z
@@ -154,15 +165,22 @@ export const packageInputSchema = z.object({
     "Cruise & Island Hopping",
     "Eco Retreat",
   ]),
+  package_type_label: z.string().trim().max(80).nullable().optional(),
+  pricing_model: z.enum(["per_person", "per_couple"]).optional().default("per_person"),
+  price_unit_label: z.string().trim().max(80).nullable().optional(),
   duration_days: z.coerce.number().int().min(1).max(30),
   duration_nights: z.coerce.number().int().min(0).max(30),
   duration_label: z.string().trim().min(2).max(60),
   starting_price: z.coerce.number().nonnegative().nullable().optional(),
-  price_note: z.string().trim().max(200).default("Confirmed upon enquiry"),
+  price_note: z.string().trim().max(240).default("Confirmed upon enquiry"),
+  pricing_tiers: z.array(packagePricingTierSchema).optional().default([]),
   short_description: z.string().trim().min(10).max(400),
   overview: z.string().trim().min(20).max(5000),
   accommodation_info: z.string().trim().min(5).max(2000),
   travel_info: z.string().trim().min(5).max(2000),
+  airfare_note: z.string().trim().max(600).nullable().optional(),
+  important_conditions: z.array(z.string().trim().min(1)).optional().default([]),
+  document_requirements: z.array(z.string().trim().min(1)).optional().default([]),
   included_services: z.array(z.string().trim().min(1)).default([]),
   excluded_services: z.array(z.string().trim().min(1)).default([]),
   optional_activities: z.array(optionalWaterActivityOptionSchema).optional(),
@@ -176,6 +194,7 @@ export const packageInputSchema = z.object({
         day_number: z.coerce.number().int().min(1),
         title: z.string().trim().min(2).max(160),
         description: z.string().trim().min(5).max(2000),
+        activities: z.array(z.string().trim().min(1)).optional(),
         meals: z.string().trim().max(120).optional().nullable(),
         stay_location: z.string().trim().max(120).optional().nullable(),
       })

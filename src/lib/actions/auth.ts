@@ -2,25 +2,50 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { profileUpdateSchema } from "@/lib/validations";
+import { phoneRegex, profileUpdateSchema } from "@/lib/validations";
 
 export interface AuthActionState {
   error?: string;
   success?: string;
+  fieldErrors?: Record<string, string[]>;
 }
+
+const signInSchema = z.object({
+  email: z.string().trim().email("Enter a valid email address."),
+  password: z.string().min(1, "Password is required."),
+});
+
+const signUpSchema = z.object({
+  fullName: z.string().trim().min(2, "Full name must be at least 2 characters.").max(120),
+  phone: z
+    .string()
+    .trim()
+    .regex(phoneRegex, "Enter a valid phone number.")
+    .optional()
+    .or(z.literal("")),
+  email: z.string().trim().email("Enter a valid email address.").max(160),
+  password: z.string().min(8, "Password must be at least 8 characters long."),
+});
 
 export async function signInWithEmail(
   _prevState: AuthActionState,
   formData: FormData
 ): Promise<AuthActionState> {
-  const email = String(formData.get("email") || "").trim();
-  const password = String(formData.get("password") || "");
+  const parsed = signInSchema.safeParse({
+    email: String(formData.get("email") || ""),
+    password: String(formData.get("password") || ""),
+  });
   const redirectTo = String(formData.get("redirectTo") || "/dashboard");
 
-  if (!email || !password) {
-    return { error: "Please enter both email and password." };
+  if (!parsed.success) {
+    return {
+      error: "Please check your sign-in details.",
+      fieldErrors: parsed.error.flatten().fieldErrors,
+    };
   }
+  const { email, password } = parsed.data;
 
   const supabase = await createServerSupabaseClient();
   if (!supabase) {
@@ -58,17 +83,20 @@ export async function signUpCustomer(
   _prevState: AuthActionState,
   formData: FormData
 ): Promise<AuthActionState> {
-  const fullName = String(formData.get("fullName") || "").trim();
-  const phone = String(formData.get("phone") || "").trim();
-  const email = String(formData.get("email") || "").trim();
-  const password = String(formData.get("password") || "");
+  const parsed = signUpSchema.safeParse({
+    fullName: String(formData.get("fullName") || ""),
+    phone: String(formData.get("phone") || ""),
+    email: String(formData.get("email") || ""),
+    password: String(formData.get("password") || ""),
+  });
 
-  if (fullName.length < 2) {
-    return { error: "Please enter your full name." };
+  if (!parsed.success) {
+    return {
+      error: "Please check the highlighted registration fields.",
+      fieldErrors: parsed.error.flatten().fieldErrors,
+    };
   }
-  if (!email || password.length < 8) {
-    return { error: "Provide a valid email and a password of at least 8 characters." };
-  }
+  const { fullName, phone, email, password } = parsed.data;
 
   const supabase = await createServerSupabaseClient();
   if (!supabase) {
@@ -117,10 +145,18 @@ export async function requestPasswordReset(
   _prevState: AuthActionState,
   formData: FormData
 ): Promise<AuthActionState> {
-  const email = String(formData.get("email") || "").trim();
-  if (!email) {
-    return { error: "Please enter your registered email address." };
+  const emailParsed = z
+    .string()
+    .trim()
+    .email("Please enter your registered email address.")
+    .safeParse(String(formData.get("email") || ""));
+  if (!emailParsed.success) {
+    return {
+      error: "Please check your email address.",
+      fieldErrors: { email: ["Enter a valid registered email address."] },
+    };
   }
+  const email = emailParsed.data;
 
   const supabase = await createServerSupabaseClient();
   if (!supabase) {
@@ -151,10 +187,16 @@ export async function updatePasswordAction(
   const confirm = String(formData.get("confirmPassword") || "");
 
   if (password.length < 8) {
-    return { error: "Password must be at least 8 characters long." };
+    return {
+      error: "Please check your new password.",
+      fieldErrors: { password: ["Password must be at least 8 characters long."] },
+    };
   }
   if (password !== confirm) {
-    return { error: "Passwords do not match." };
+    return {
+      error: "Passwords do not match.",
+      fieldErrors: { confirmPassword: ["Confirm password must match new password."] },
+    };
   }
 
   const supabase = await createServerSupabaseClient();
@@ -194,7 +236,10 @@ export async function updateCustomerProfileAction(
   });
 
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message || "Invalid profile details." };
+    return {
+      error: parsed.error.issues[0]?.message || "Invalid profile details.",
+      fieldErrors: parsed.error.flatten().fieldErrors,
+    };
   }
 
   const { error } = await supabase

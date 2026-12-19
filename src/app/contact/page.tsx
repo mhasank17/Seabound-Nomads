@@ -3,6 +3,7 @@ import { Clock, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { ContactMessageForm } from "@/components/home/contact-form";
+import SocialFlipButton from "@/components/social-flip-button";
 import {
   OceanBannerBackdrop,
   OrganicSectionAura,
@@ -60,7 +61,7 @@ export default async function ContactPage() {
                       <p className="font-semibold text-[#173F46]">Office Location</p>
                       <p className="text-[#222B2C]/75 mt-0.5">
                         {businessConfig.officeAddress ??
-                          "Configurable via NEXT_PUBLIC_OFFICE_ADDRESS in environment variables."}
+                          "Lakshadweep & Kochi Island Gateway Operations"}
                       </p>
                     </div>
                   </div>
@@ -71,14 +72,14 @@ export default async function ContactPage() {
                       <p className="font-semibold text-[#173F46]">Phone</p>
                       {businessConfig.contactPhone ? (
                         <a
-                          href={`tel:${businessConfig.contactPhone}`}
+                          href={`tel:${businessConfig.contactPhone.replace(/[^\d+]/g, "")}`}
                           className="text-[#173F46] hover:underline"
                         >
                           {businessConfig.contactPhone}
                         </a>
                       ) : (
-                        <p className="text-[#222B2C]/65">
-                          Configurable via NEXT_PUBLIC_CONTACT_PHONE
+                        <p className="text-[#222B2C]/75">
+                          Callback arranged upon travel enquiry submission
                         </p>
                       )}
                     </div>
@@ -96,8 +97,8 @@ export default async function ContactPage() {
                           {businessConfig.contactEmail}
                         </a>
                       ) : (
-                        <p className="text-[#222B2C]/65">
-                          Configurable via NEXT_PUBLIC_CONTACT_EMAIL
+                        <p className="text-[#222B2C]/75">
+                          Use the travel desk message form beside this panel for direct email follow-up
                         </p>
                       )}
                     </div>
@@ -123,6 +124,10 @@ export default async function ContactPage() {
                     Message Us on WhatsApp
                   </a>
                 )}
+                <div className="space-y-3 border-t border-[#D8E0DD] pt-5">
+                  <h3 className="text-sm font-semibold text-[#173F46]">Connect with us</h3>
+                  <SocialFlipButton className="!p-2" />
+                </div>
               </div>
 
               {/* Map Section */}
@@ -141,9 +146,9 @@ export default async function ContactPage() {
                     <p className="text-sm font-semibold text-[#173F46]">
                       Lakshadweep &amp; Kochi Gateway Coverage
                     </p>
-                    <p className="text-xs text-[#222B2C]/65">
-                      Set <code className="font-mono">NEXT_PUBLIC_MAP_EMBED_URL</code>{" "}
-                      to display an interactive Google Map pin here.
+                    <p className="text-xs text-[#222B2C]/75 leading-relaxed">
+                      Ground coordination across Agatti (AGX), Kalpitti, and Kavaratti,
+                      with flight and ship transit guidance from Kochi.
                     </p>
                   </div>
                 )}

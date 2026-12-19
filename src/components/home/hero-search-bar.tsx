@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRight, Calendar, Compass, MapPin, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Destination } from "@/types/database";
@@ -12,6 +12,15 @@ export function HeroSearchBar({ destinations }: { destinations: Destination[] })
   const [date, setDate] = useState("");
   const [travellers, setTravellers] = useState("2");
   const [category, setCategory] = useState("");
+  const [todayIso, setTodayIso] = useState("");
+
+  useEffect(() => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    setTodayIso(`${y}-${m}-${d}`);
+  }, []);
 
   function handleSearch(e: React.FormEvent) {
     e.preventDefault();
@@ -66,6 +75,7 @@ export function HeroSearchBar({ destinations }: { destinations: Destination[] })
             <input
               id="hero-date"
               type="date"
+              min={todayIso || undefined}
               value={date}
               onChange={(e) => setDate(e.target.value)}
               className="w-full min-w-0 max-w-full bg-transparent text-sm font-semibold text-[#173F46] focus:outline-none"

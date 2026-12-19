@@ -11,6 +11,8 @@ export interface BusinessConfig {
   social: {
     instagram: string | null;
     facebook: string | null;
+    linkedin: string | null;
+    twitter: string | null;
     youtube: string | null;
   };
   mapEmbedUrl: string | null;
@@ -39,6 +41,8 @@ export const businessConfig: BusinessConfig = {
   social: {
     instagram: cleanEnv(process.env.NEXT_PUBLIC_INSTAGRAM_URL),
     facebook: cleanEnv(process.env.NEXT_PUBLIC_FACEBOOK_URL),
+    linkedin: cleanEnv(process.env.NEXT_PUBLIC_LINKEDIN_URL),
+    twitter: cleanEnv(process.env.NEXT_PUBLIC_TWITTER_URL),
     youtube: cleanEnv(process.env.NEXT_PUBLIC_YOUTUBE_URL),
   },
   mapEmbedUrl: cleanEnv(process.env.NEXT_PUBLIC_MAP_EMBED_URL),

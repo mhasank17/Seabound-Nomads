@@ -32,6 +32,8 @@ interface EnquiryModalButtonProps {
   selectedAccommodation?: string | null;
   selectedActivities?: SelectedOptionalActivity[];
   packageEstimate?: PackageEstimateSummary | null;
+  defaultPreferredDate?: string;
+  defaultAdults?: number;
   adults?: number;
   childCount?: number;
   onAdultsChange?: (value: number) => void;
@@ -50,6 +52,8 @@ export function EnquiryModalButton({
   selectedAccommodation,
   selectedActivities,
   packageEstimate,
+  defaultPreferredDate,
+  defaultAdults,
   adults,
   childCount,
   onAdultsChange,
@@ -79,6 +83,8 @@ export function EnquiryModalButton({
           selectedAccommodation={selectedAccommodation}
           selectedActivities={selectedActivities}
           packageEstimate={packageEstimate}
+          defaultPreferredDate={defaultPreferredDate}
+          defaultAdults={defaultAdults}
           adults={adults}
           childCount={childCount}
           onAdultsChange={onAdultsChange}

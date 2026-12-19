@@ -40,11 +40,10 @@ export default async function LoginPage({
           </div>
 
           {!configured && (
-            <div className="rounded-xl border border-[#91BFA9] bg-[#FFF2C7]/70 p-4 text-xs text-[#173F46]">
-              Supabase environment variables are not configured yet. Add{" "}
-              <code className="font-mono">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
-              <code className="font-mono">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> to enable
-              authentication.
+            <div className="rounded-xl border border-[#8CCCE2] bg-[#F7E9C8]/75 p-4 text-xs text-[#173F46] leading-relaxed">
+              Account sign-in is temporarily unavailable while portal configuration is
+              being completed. You can continue exploring islands and submitting booking
+              enquiries directly without signing in.
             </div>
           )}
 

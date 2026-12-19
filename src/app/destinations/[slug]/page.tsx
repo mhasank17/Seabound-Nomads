@@ -75,8 +75,10 @@ export default async function DestinationDetailPage({
       p.title.toLowerCase().includes(destination.slug)
   );
 
-  const displayPackages =
-    relatedPackages.length > 0 ? relatedPackages : allPackages.slice(0, 3);
+  const hasDirectPackages = relatedPackages.length > 0;
+  const displayPackages = hasDirectPackages
+    ? relatedPackages
+    : allPackages.slice(0, 3);
 
   const islandActivities = allActivities.filter(
     (a) => a.destination?.slug === destination.slug || a.is_featured
@@ -283,9 +285,33 @@ export default async function DestinationDetailPage({
         {/* AVAILABLE PACKAGES */}
         <section className="bg-[#FFF2C7]/45 py-14 lg:py-18 border-t border-[#D9DED5]">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <h2 className="font-serif text-3xl font-bold text-[#173F46] mb-8">
-              Packages Featuring {destination.name}
-            </h2>
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+              <div>
+                <h2 className="font-serif text-3xl font-bold text-[#173F46]">
+                  {hasDirectPackages
+                    ? `Packages Featuring ${destination.name}`
+                    : "Other Curated Lakshadweep Packages"}
+                </h2>
+                {!hasDirectPackages && (
+                  <p className="mt-2 text-sm text-[#252C2D]/75 max-w-2xl">
+                    No fixed package is currently published specifically for{" "}
+                    {destination.name}. Request a tailored {destination.name} itinerary
+                    or explore our active Lakshadweep circuits below.
+                  </p>
+                )}
+              </div>
+              {!hasDirectPackages && (
+                <EnquiryModalButton
+                  label={`Enquire for ${destination.name}`}
+                  variant="outline"
+                  size="sm"
+                  defaultPackage={{
+                    title: `Custom ${destination.name} Tour Enquiry`,
+                    destinationName: destination.name,
+                  }}
+                />
+              )}
+            </div>
             <div className="grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
               {displayPackages.map((pkg) => (
                 <PackageCard key={pkg.id} pkg={pkg} />

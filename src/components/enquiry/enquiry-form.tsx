@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { CheckCircle2, Loader2, Calendar, Users, Send, Clock3, BedDouble, Waves } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useReducedMotion } from "motion/react";
+import { CheckCircle2, Calendar, Users, Clock3, BedDouble, Waves } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { FoldSendButton, type FoldSendHandle } from "@/components/ui/fold-send-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -34,6 +36,8 @@ interface EnquiryFormProps {
   selectedAccommodation?: string | null;
   selectedActivities?: SelectedOptionalActivity[];
   packageEstimate?: PackageEstimateSummary | null;
+  defaultPreferredDate?: string;
+  defaultAdults?: number;
   adults?: number;
   childCount?: number;
   onAdultsChange?: (value: number) => void;
@@ -49,6 +53,8 @@ interface EnquiryFormProps {
 interface SubmissionSuccess {
   referenceNumber: string;
   status: string;
+  customerEmail?: string;
+  customerEmailStatus?: "sent" | "failed" | "skipped";
   packageTitle: string;
   preferredDate: string;
   adults: number;
@@ -68,6 +74,8 @@ export function EnquiryForm({
   selectedAccommodation = null,
   selectedActivities = [],
   packageEstimate = null,
+  defaultPreferredDate,
+  defaultAdults,
   adults: controlledAdults,
   childCount: controlledChildren,
   onAdultsChange,
@@ -86,7 +94,7 @@ export function EnquiryForm({
   }, []);
 
   const [selectedPackageId, setSelectedPackageId] = useState<string>(
-    defaultPackage?.id ?? ""
+    defaultPackage?.id ?? packages[0]?.id ?? ""
   );
   const [packageTitle, setPackageTitle] = useState<string>(
     defaultPackage?.title ??
@@ -102,8 +110,16 @@ export function EnquiryForm({
     setPackageTitle(defaultPackage.title);
     setDestinationName(defaultPackage.destinationName ?? "");
   }, [defaultPackage]);
-  const [preferredDate, setPreferredDate] = useState<string>("");
-  const [internalAdults, setInternalAdults] = useState<number>(2);
+  const [preferredDate, setPreferredDate] = useState<string>(
+    defaultPreferredDate && /^\d{4}-\d{2}-\d{2}$/.test(defaultPreferredDate)
+      ? defaultPreferredDate
+      : ""
+  );
+  const [internalAdults, setInternalAdults] = useState<number>(
+    defaultAdults !== undefined
+      ? Math.min(30, Math.max(1, defaultAdults))
+      : 2
+  );
   const [internalChildren, setInternalChildren] = useState<number>(0);
 
   const adults = controlledAdults ?? internalAdults;
@@ -126,14 +142,24 @@ export function EnquiryForm({
   const [additionalRequirements, setAdditionalRequirements] = useState<string>("");
   const [companyWebsite, setCompanyWebsite] = useState<string>(""); // Honeypot
 
-  const [submitting, setSubmitting] = useState(false);
+  const reduceMotion = useReducedMotion();
+  const foldBtnRef = useRef<FoldSendHandle>(null);
+  const pendingSuccessRef = useRef<SubmissionSuccess | null>(null);
+  const successTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [successData, setSuccessData] = useState<SubmissionSuccess | null>(null);
+
+  useEffect(() => {
+    return () => clearTimeout(successTimerRef.current);
+  }, []);
 
   function handlePackageChange(pkgId: string) {
     setSelectedPackageId(pkgId);
     if (!pkgId) {
       setPackageTitle("Custom Lakshadweep Tour Enquiry");
+      setDestinationName("");
       return;
     }
     const found = packages.find((p) => p.id === pkgId);
@@ -143,10 +169,16 @@ export function EnquiryForm({
     }
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+  function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    foldBtnRef.current?.trigger();
+  }
+
+  async function submitEnquiry() {
     setError(null);
-    setSubmitting(true);
+    setFieldErrors({});
+    pendingSuccessRef.current = null;
+    clearTimeout(successTimerRef.current);
 
     const computedActivitiesSubtotal = selectedActivities.reduce(
       (sum, act) =>
@@ -154,8 +186,9 @@ export function EnquiryForm({
       0
     );
 
+    let response: Response;
     try {
-      const response = await fetch("/api/enquiries", {
+      response = await fetch("/api/enquiries", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -192,46 +225,65 @@ export function EnquiryForm({
           companyWebsite,
         }),
       });
-
-      const data = (await response.json()) as {
-        ok?: boolean;
-        error?: string;
-        referenceNumber?: string;
-        status?: string;
-      };
-
-      if (!response.ok || !data.ok || !data.referenceNumber) {
-        setError(data.error || "Could not submit your enquiry. Please check your details.");
-        return;
-      }
-
-      setSuccessData({
-        referenceNumber: data.referenceNumber,
-        status: data.status || "pending",
-        packageTitle,
-        preferredDate,
-        adults,
-        children,
-        selectedAccommodation:
-          selectedAccommodation ??
-          (tierSummary
-            ? `${tierSummary.tierName} — ${tierSummary.roomType}`
-            : null),
-        selectedActivities,
-        packagePriceLabel: packageEstimate?.packagePriceLabel ?? null,
-        activitiesSubtotal:
-          packageEstimate?.activitiesSubtotal ?? computedActivitiesSubtotal,
-        estimatedTotalLabel: packageEstimate?.estimatedTotalLabel ?? null,
-      });
-
-      if (onSuccess) {
-        onSuccess(data.referenceNumber);
-      }
     } catch {
-      setError("Network error while submitting your enquiry. Please try again.");
-    } finally {
-      setSubmitting(false);
+      const msg = "Network error while submitting your enquiry. Please try again.";
+      setError(msg);
+      throw new Error(msg);
     }
+
+    const data = (await response.json()) as {
+      ok?: boolean;
+      error?: string;
+      fieldErrors?: Record<string, string[]>;
+      referenceNumber?: string;
+      status?: string;
+      notifications?: {
+        email?: string;
+        whatsapp?: string;
+        customerEmail?: "sent" | "failed" | "skipped";
+      };
+    };
+
+    if (!response.ok || !data.ok || !data.referenceNumber) {
+      const msg =
+        data.error || "Could not submit your enquiry. Please check your details.";
+      setFieldErrors(data.fieldErrors ?? {});
+      setError(msg);
+      throw new Error(msg);
+    }
+
+    pendingSuccessRef.current = {
+      referenceNumber: data.referenceNumber,
+      status: data.status || "pending",
+      customerEmail: email,
+      customerEmailStatus: data.notifications?.customerEmail,
+      packageTitle,
+      preferredDate,
+      adults,
+      children,
+      selectedAccommodation:
+        selectedAccommodation ??
+        (tierSummary
+          ? `${tierSummary.tierName} — ${tierSummary.roomType}`
+          : null),
+      selectedActivities,
+      packagePriceLabel: packageEstimate?.packagePriceLabel ?? null,
+      activitiesSubtotal:
+        packageEstimate?.activitiesSubtotal ?? computedActivitiesSubtotal,
+      estimatedTotalLabel: packageEstimate?.estimatedTotalLabel ?? null,
+    };
+  }
+
+  function handleSendAnimationSuccess() {
+    const pending = pendingSuccessRef.current;
+    if (!pending) return;
+    const delay = reduceMotion ? 150 : 850;
+    successTimerRef.current = setTimeout(() => {
+      setSuccessData(pending);
+      if (onSuccess) {
+        onSuccess(pending.referenceNumber);
+      }
+    }, delay);
   }
 
   if (successData) {
@@ -342,6 +394,22 @@ export function EnquiryForm({
           notified and will verify island availability, permit windows, and confirmed
           pricing before confirming your booking.
         </p>
+
+        {successData.customerEmailStatus === "sent" && successData.customerEmail ? (
+          <p className="text-xs font-medium text-[#173F46] bg-[#FAF8F0] border border-[#D9DED5] rounded-xl px-3.5 py-2.5">
+            A copy of this pending enquiry and reference number (
+            <strong>{successData.referenceNumber}</strong>) has been emailed to{" "}
+            <strong>{successData.customerEmail}</strong>.
+          </p>
+        ) : (
+          <p className="text-xs text-[#252C2D]/75 bg-[#FAF8F0] border border-[#D9DED5] rounded-xl px-3.5 py-2.5">
+            Please save your reference number{" "}
+            <strong className="font-mono text-[#173F46]">
+              {successData.referenceNumber}
+            </strong>{" "}
+            for your records when communicating with our team.
+          </p>
+        )}
 
         <Button
           type="button"
@@ -553,8 +621,17 @@ export function EnquiryForm({
               required
               min={todayIso || undefined}
               value={preferredDate}
+              aria-invalid={Boolean(fieldErrors.preferredDate?.length)}
+              aria-describedby={
+                fieldErrors.preferredDate?.length ? "preferredDate-error" : undefined
+              }
               onChange={(e) => setPreferredDate(e.target.value)}
             />
+            {fieldErrors.preferredDate?.[0] && (
+              <p id="preferredDate-error" className="text-xs text-red-700">
+                {fieldErrors.preferredDate[0]}
+              </p>
+            )}
           </div>
 
           <div className="space-y-1.5">
@@ -594,8 +671,17 @@ export function EnquiryForm({
               required
               min={todayIso || undefined}
               value={preferredDate}
+              aria-invalid={Boolean(fieldErrors.preferredDate?.length)}
+              aria-describedby={
+                fieldErrors.preferredDate?.length ? "preferredDate-error" : undefined
+              }
               onChange={(e) => setPreferredDate(e.target.value)}
             />
+            {fieldErrors.preferredDate?.[0] && (
+              <p id="preferredDate-error" className="text-xs text-red-700">
+                {fieldErrors.preferredDate[0]}
+              </p>
+            )}
           </div>
 
           <div className="space-y-1.5">
@@ -642,8 +728,17 @@ export function EnquiryForm({
             }
             required
             value={fullName}
+            aria-invalid={Boolean(fieldErrors.fullName?.length)}
+            aria-describedby={
+              fieldErrors.fullName?.length ? "fullName-error" : undefined
+            }
             onChange={(e) => setFullName(e.target.value)}
           />
+          {fieldErrors.fullName?.[0] && (
+            <p id="fullName-error" className="text-xs text-red-700">
+              {fieldErrors.fullName[0]}
+            </p>
+          )}
         </div>
 
         <div className="space-y-1.5">
@@ -654,8 +749,15 @@ export function EnquiryForm({
             placeholder="+91 9XXXXXXXXX"
             required
             value={phone}
+            aria-invalid={Boolean(fieldErrors.phone?.length)}
+            aria-describedby={fieldErrors.phone?.length ? "phone-error" : undefined}
             onChange={(e) => setPhone(e.target.value)}
           />
+          {fieldErrors.phone?.[0] && (
+            <p id="phone-error" className="text-xs text-red-700">
+              {fieldErrors.phone[0]}
+            </p>
+          )}
         </div>
       </div>
 
@@ -667,8 +769,15 @@ export function EnquiryForm({
           placeholder="you@example.com"
           required
           value={email}
+          aria-invalid={Boolean(fieldErrors.email?.length)}
+          aria-describedby={fieldErrors.email?.length ? "email-error" : undefined}
           onChange={(e) => setEmail(e.target.value)}
         />
+        {fieldErrors.email?.[0] && (
+          <p id="email-error" className="text-xs text-red-700">
+            {fieldErrors.email[0]}
+          </p>
+        )}
       </div>
 
       <div className="space-y-1.5">
@@ -678,35 +787,41 @@ export function EnquiryForm({
           rows={3}
           placeholder="Preferred islands, scuba diving interest, flight/ship preference from Kochi, special occasions..."
           value={additionalRequirements}
+          aria-invalid={Boolean(fieldErrors.additionalRequirements?.length)}
+          aria-describedby={
+            fieldErrors.additionalRequirements?.length
+              ? "requirements-error"
+              : undefined
+          }
           onChange={(e) => setAdditionalRequirements(e.target.value)}
         />
+        {fieldErrors.additionalRequirements?.[0] && (
+          <p id="requirements-error" className="text-xs text-red-700">
+            {fieldErrors.additionalRequirements[0]}
+          </p>
+        )}
       </div>
 
       {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div
+          role="alert"
+          aria-live="polite"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
           {error}
         </div>
       )}
 
-      <Button
+      <FoldSendButton
+        ref={foldBtnRef}
         type="submit"
-        variant="default"
-        size="lg"
-        className="w-full"
-        disabled={submitting}
-      >
-        {submitting ? (
-          <>
-            <Loader2 className="h-4 w-4 animate-spin" />
-            Submitting Enquiry...
-          </>
-        ) : (
-          <>
-            <Send className="h-4 w-4" />
-            Submit Booking Enquiry
-          </>
-        )}
-      </Button>
+        onSend={submitEnquiry}
+        onSuccess={handleSendAnimationSuccess}
+        label="Submit Booking Enquiry"
+        pendingLabel="Sending..."
+        successLabel="Enquiry Sent"
+        retryLabel="Try Again"
+      />
 
       <p className="text-[11px] text-center text-[#252C2D]/65">
         No online payment is collected. All enquiries remain pending until availability,

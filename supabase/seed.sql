@@ -250,7 +250,7 @@ select
   'A 4-day romantic Agatti and Kalpitti escape for two featuring beachfront candlelight dinner with cake cutting, scuba diving, water sports, and homestay hospitality.',
   'Created specifically for couples and honeymooners, the 4 Days / 3 Nights Lakshadweep Couple Package combines private beach romance with Agatti and Kalpitti lagoon adventures, including a romantic candlelight dinner with cake cutting, glass-bottom boat excursion to Kalpitti Island, scuba diving, snorkelling, kayaking, banana boat and jet ski rides, and night fishing.',
   '3 nights cozy Homestay accommodation at Agatti Island with welcome refreshments and full-day island meals included for the couple.',
-  'Pickup and drop-off at Agatti Island Airport (AGX) included. Mandatory Police Clearance Certificate (PCC), valid government photo ID, and confirmed flight/ship travel details required for Entry Permit processing.',
+  'Pickup and drop-off at Agatti Island Airport (AGX) included. Valid government photo ID and confirmed flight/ship travel details required for Entry Permit processing (PCC applicability from the original Couple Package PDF is awaiting agency confirmation against simplified Tourist e-Permit rules).',
   array['Room stay and full-day meals', 'Airport pickup and drop-off', 'Sightseeing tours', 'Candlelight dinner and cake cutting', 'Night fishing', 'Permit assistance', 'Scuba diving, snorkelling, kayaking, banana boat ride, jet ski ride and glass-bottom boat ride to Kalpitti Island'],
   array['Airfare or passenger ship tickets to/from Agatti Island', 'Personal shopping and expenses not mentioned in the inclusions'],
   '[]'::jsonb,

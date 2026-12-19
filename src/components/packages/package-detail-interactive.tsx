@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -35,11 +36,15 @@ import {
   resolveWaterSportIconKey,
 } from "@/components/packages/water-sport-icon";
 import {
+  extractActivityTiming,
+  getActivityCategory,
+  getActivityVisualMedia,
+} from "@/components/packages/itinerary-card-helpers";
+import {
   EnquiryForm,
   type BookingTierSummary,
 } from "@/components/enquiry/enquiry-form";
 import { EnquiryModalButton } from "@/components/enquiry/enquiry-modal";
-import SpotlightCard from "@/components/reactbits/SpotlightCard/SpotlightCard";
 import AnimatedContent from "@/components/reactbits/AnimatedContent/AnimatedContent";
 import CountUp from "@/components/reactbits/CountUp/CountUp";
 import {
@@ -66,22 +71,40 @@ interface PackageDetailInteractiveProps {
     role: "customer" | "admin";
   } | null;
   galleryImages: Array<{ url: string; alt: string }>;
+  initialPreferredDate?: string;
+  initialTravellers?: number;
 }
+
+const CATEGORY_PILL_TONE = {
+  teal: "bg-[#173F46] text-[#FCF8EE]",
+  aqua: "bg-[#E3F3F8] text-[#173F46] border border-[#8CCCE2]/65",
+  sand: "bg-[#F7E9C8] text-[#173F46] border border-[#EAD2AC]",
+  seafoam: "bg-[#91BFA9]/30 text-[#173F46] border border-[#91BFA9]/60",
+} as const;
 
 export function PackageDetailInteractive({
   pkg,
   user,
   galleryImages,
+  initialPreferredDate = "",
+  initialTravellers,
 }: PackageDetailInteractiveProps) {
   const tiers = pkg.pricing_tiers ?? [];
   const [selectedTierIndex, setSelectedTierIndex] = useState(0);
+  const [selectedDayFilter, setSelectedDayFilter] = useState<number | null>(null);
   const [selectedActivityQty, setSelectedActivityQty] = useState<
     Record<string, number>
   >({});
   const [selectedVariantByActivity, setSelectedVariantByActivity] = useState<
     Record<string, string>
   >({});
-  const [adults, setAdults] = useState(2);
+  const isCouplePkg = pkg.pricing_model === "per_couple";
+  const resolvedInitialAdults = initialTravellers
+    ? isCouplePkg
+      ? Math.max(2, Math.round(initialTravellers / 2) * 2)
+      : Math.min(30, Math.max(1, initialTravellers))
+    : 2;
+  const [adults, setAdults] = useState(resolvedInitialAdults);
   const [children, setChildren] = useState(0);
 
   const timelineScopeRef = useRef<HTMLDivElement>(null);
@@ -205,6 +228,15 @@ export function PackageDetailInteractive({
   const isPremiumSelected =
     activeTier?.name.toLowerCase().includes("premium") ?? false;
 
+  const itineraries = useMemo(() => pkg.itineraries ?? [], [pkg.itineraries]);
+  const visibleItineraries = useMemo(
+    () =>
+      selectedDayFilter === null
+        ? itineraries
+        : itineraries.filter((d) => d.day_number === selectedDayFilter),
+    [itineraries, selectedDayFilter]
+  );
+
   const packageEstimate = useMemo(
     () =>
       calculatePackageEstimate(
@@ -266,15 +298,27 @@ export function PackageDetailInteractive({
         return;
       }
 
-      const cards = gsap.utils.toArray<HTMLElement>(".itin-day-card", container);
+      const cards = gsap.utils.toArray<HTMLElement>(".itin-activity-card", container);
       if (cards.length === 0) return;
 
+      if (selectedDayFilter !== null) {
+        gsap.from(cards, {
+          y: 14,
+          opacity: 0,
+          duration: 0.36,
+          stagger: 0.045,
+          ease: "power2.out",
+          clearProps: "transform,opacity",
+        });
+        return;
+      }
+
       gsap.from(cards, {
-        y: 24,
+        y: 16,
         opacity: 0,
-        duration: 0.55,
-        stagger: 0.12,
-        ease: "power3.out",
+        duration: 0.42,
+        stagger: 0.04,
+        ease: "power2.out",
         clearProps: "transform,opacity",
         scrollTrigger: {
           trigger: container,
@@ -283,7 +327,7 @@ export function PackageDetailInteractive({
         },
       });
     },
-    { scope: timelineScopeRef }
+    { scope: timelineScopeRef, dependencies: [selectedDayFilter] }
   );
 
   useGSAP(
@@ -298,15 +342,15 @@ export function PackageDetailInteractive({
       if (cards.length === 0) return;
 
       gsap.from(cards, {
-        y: 18,
+        y: 16,
         opacity: 0,
-        duration: 0.45,
-        stagger: 0.06,
+        duration: 0.42,
+        stagger: 0.055,
         ease: "power2.out",
         clearProps: "transform,opacity",
         scrollTrigger: {
           trigger: container,
-          start: "top 86%",
+          start: "top 85%",
           once: true,
         },
       });
@@ -387,65 +431,68 @@ export function PackageDetailInteractive({
   );
 
   return (
-    <div className="relative z-10 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-8 sm:py-10 lg:py-14 space-y-10 lg:space-y-14">
-      {/* Breadcrumb */}
-      <div>
+    <div className="relative z-10 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-7 sm:py-10 lg:py-14 space-y-10 lg:space-y-14">
+      {/* Top Navigation & Quick Package Pills */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/packages"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#173F46] hover:text-[#2B7A90] transition-colors"
+          className="inline-flex items-center gap-2 rounded-full border border-[#D8E0DD] bg-[#FCF8EE]/90 px-4 py-2 text-xs font-semibold text-[#173F46] shadow-2xs transition-colors hover:border-[#2B7A90] hover:text-[#2B7A90]"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Back to All Packages
         </Link>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F7E9C8]/90 border border-[#EAD2AC]/80 px-3.5 py-1.5 text-xs font-semibold text-[#173F46]">
+            <Clock className="h-3.5 w-3.5 text-[#2B7A90]" />
+            {pkg.duration_label}
+          </span>
+          {pkg.destination?.name && (
+            <Link
+              href={`/destinations/${pkg.destination.slug}`}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#D8E0DD] bg-[#FCF8EE]/90 px-3.5 py-1.5 text-xs font-semibold text-[#173F46] transition-colors hover:border-[#2B7A90] hover:text-[#2B7A90]"
+            >
+              <MapPin className="h-3.5 w-3.5 text-[#2B7A90]" />
+              {pkg.destination.name}
+            </Link>
+          )}
+        </div>
       </div>
 
-      {/* BAND 1: BALANCED TOP HERO SHOWCASE (NO RIGHT-SIDE EMPTY GAP) */}
+      {/* BAND 1: EDITORIAL HERO SHOWCASE */}
       <AnimatedContent
         trigger="mount"
-        distance={22}
-        duration={0.65}
-        className="rounded-3xl border border-[#D8E0DD] bg-[#FCF8EE]/90 p-5 sm:p-8 lg:p-10 shadow-sm"
+        distance={20}
+        duration={0.6}
+        className="pkg-detail-hero-frame rounded-[2rem] border border-[#D8E0DD] p-6 sm:p-8 lg:p-10 shadow-[0_24px_60px_-28px_rgba(23,63,70,0.22)]"
       >
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-10 lg:items-center">
           <div className="lg:col-span-6 space-y-5">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="lagoon">
                 {pkg.package_type_label ?? pkg.category}
               </Badge>
               {pkg.is_sample && <Badge variant="sand">Sample Itinerary</Badge>}
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F7E9C8]/80 px-3 py-1 text-xs font-semibold text-[#173F46]">
-                <Clock className="h-3.5 w-3.5 text-[#2B7A90]" />
-                {pkg.duration_label}
-              </span>
-              {pkg.destination?.name && (
-                <Link
-                  href={`/destinations/${pkg.destination.slug}`}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#D8E0DD] bg-[#FCF8EE] px-3 py-1 text-xs font-semibold text-[#173F46] hover:border-[#2B7A90] transition-colors"
-                >
-                  <MapPin className="h-3.5 w-3.5 text-[#2B7A90]" />
-                  {pkg.destination.name}
-                </Link>
-              )}
             </div>
 
-            <h1 className="font-serif text-3xl sm:text-4xl lg:text-[2.75rem] font-bold leading-[1.12] tracking-tight text-[#173F46]">
+            <h1 className="font-serif text-3xl sm:text-4xl lg:text-[2.85rem] font-bold leading-[1.09] tracking-[-0.025em] text-[#173F46]">
               {pkg.title}
             </h1>
 
-            <p className="text-[#222B2C]/85 text-base sm:text-[17px] leading-relaxed">
+            <p className="text-[#222B2C]/85 text-base sm:text-[17px] leading-relaxed max-w-[58ch]">
               {pkg.short_description}
             </p>
 
-            {/* Quick Feature Pills */}
-            <div className="flex flex-wrap gap-2 pt-1">
+            {/* Clean 2x2 Key Highlights */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
               {pkg.included_services.slice(0, 4).map((feat) => (
-                <span
+                <div
                   key={feat}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#8CCCE2]/60 bg-[#E3F3F8]/70 px-3 py-1 text-xs font-medium text-[#173F46]"
+                  className="flex items-center gap-2.5 rounded-xl border border-[#D8E0DD]/85 bg-[#FCF8EE]/85 px-3.5 py-2.5 text-xs font-medium text-[#173F46] shadow-2xs"
                 >
-                  <CheckCircle2 className="h-3.5 w-3.5 text-[#2B7A90]" />
-                  {feat}
-                </span>
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#2B7A90]" />
+                  <span className="leading-snug">{feat}</span>
+                </div>
               ))}
             </div>
 
@@ -484,58 +531,40 @@ export function PackageDetailInteractive({
           </div>
 
           <div className="lg:col-span-6">
-            <PackageGallery images={galleryImages} title={pkg.title} />
+            <div className="rounded-2xl border border-[#FCF8EE]/80 bg-[#FCF8EE]/70 p-2 shadow-[0_18px_40px_-22px_rgba(23,63,70,0.28)]">
+              <PackageGallery images={galleryImages} title={pkg.title} />
+            </div>
           </div>
         </div>
       </AnimatedContent>
 
-      {/* BAND 2: BALANCED TWO-COLUMN CONTENT + STICKY INTERACTIVE BOOKING PANEL */}
+      {/* BAND 2: ITINERARY APP WORKSPACE + STICKY BOOKING PANEL */}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-10 items-start">
-        {/* LEFT COLUMN: PRICING, OVERVIEW, ITINERARY, OPTIONAL SPORTS, SERVICES */}
-        <div className="lg:col-span-7 space-y-10 min-w-0">
+        {/* LEFT COLUMN */}
+        <div className="lg:col-span-7 space-y-12 min-w-0">
           {/* Single Fixed Couple / Package Tariff Card */}
           {tiers.length === 0 && pkg.starting_price !== null && (
             <section id="package-pricing" className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#2B7A90]">
-                    {pkg.package_type_label ?? pkg.category}
-                  </p>
-                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#173F46] mt-1">
-                    Package Tariff &amp; Stay
-                  </h2>
-                </div>
-                <p className="text-xs text-[#222B2C]/70">
-                  Enquiry-based reservation with zero online payment
+              <div>
+                <h2 className="font-serif text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-[#173F46]">
+                  Package Tariff &amp; Stay
+                </h2>
+                <p className="text-sm text-[#222B2C]/75 mt-1">
+                  {pkg.package_type_label ?? pkg.category} • Enquiry-based reservation with zero online payment
                 </p>
               </div>
 
-              <SpotlightCard
-                theme="light"
-                spotlightColor="#2B7A90"
-                intensity={0.14}
-                borderGlow={0.5}
-                spotlightSize={280}
-                className="p-6 sm:p-7 border border-[#D8E0DD] shadow-sm"
-                style={
-                  {
-                    "--spotlight-card-surface": "#FCF8EE",
-                    "--spotlight-card-border": "rgba(216, 224, 221, 0.95)",
-                    "--spotlight-card-shadow":
-                      "0 12px 28px -14px rgba(23, 63, 70, 0.14)",
-                  } as React.CSSProperties
-                }
-              >
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 items-center">
-                  <div className="sm:col-span-7 space-y-2.5">
+              <div className="rounded-3xl border border-[#D8E0DD] bg-[#FCF8EE] p-6 sm:p-8 shadow-[0_14px_36px_-20px_rgba(23,63,70,0.18)]">
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-6 items-center">
+                  <div className="sm:col-span-7 space-y-3">
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F7E9C8] border border-[#EAD2AC] px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#173F46]">
                       <Heart className="h-3.5 w-3.5 text-[#2B7A90]" />
                       {pkg.package_type_label ?? "Couple Getaway"}
                     </span>
-                    <div className="flex flex-wrap items-baseline gap-2 pt-1">
+                    <div className="flex flex-wrap items-baseline gap-2.5 pt-1">
                       <span
                         data-testid="couple-package-price"
-                        className="font-serif text-3xl sm:text-4xl font-bold text-[#173F46]"
+                        className="font-serif text-3xl sm:text-[2.5rem] font-bold tracking-tight text-[#173F46] tabular-nums"
                       >
                         {formatINR(pkg.starting_price)}
                       </span>
@@ -543,45 +572,40 @@ export function PackageDetailInteractive({
                         {pkg.price_unit_label ?? "for two people"}
                       </span>
                     </div>
-                    <p className="text-xs sm:text-sm text-[#222B2C]/80">
+                    <p className="text-xs sm:text-sm text-[#222B2C]/80 leading-relaxed">
                       Complete {pkg.duration_label} Agatti &amp; Kalpitti romantic getaway
                       tariff covers two guests together — never charged per person.
                     </p>
                   </div>
 
-                  <div className="sm:col-span-5 rounded-2xl border border-[#8CCCE2]/60 bg-[#E3F3F8]/60 p-4 space-y-2 text-xs text-[#173F46]">
-                    <p className="flex items-center gap-2 font-semibold">
+                  <div className="sm:col-span-5 rounded-2xl border border-[#8CCCE2]/65 bg-[#E3F3F8]/65 p-5 space-y-2.5 text-xs text-[#173F46]">
+                    <p className="flex items-center gap-2.5 font-semibold">
                       <BedDouble className="h-4 w-4 text-[#2B7A90] shrink-0" />
                       <span>Accommodation: Homestay</span>
                     </p>
-                    <p className="flex items-center gap-2 font-medium text-[#222B2C]/85">
+                    <p className="flex items-center gap-2.5 font-medium text-[#222B2C]/85">
                       <Utensils className="h-4 w-4 text-[#2B7A90] shrink-0" />
                       <span>Room stay &amp; full-day meals</span>
                     </p>
-                    <p className="flex items-center gap-2 font-medium text-[#222B2C]/85">
+                    <p className="flex items-center gap-2.5 font-medium text-[#222B2C]/85">
                       <Sparkles className="h-4 w-4 text-[#2B7A90] shrink-0" />
                       <span>Candlelight beach dinner &amp; water sports</span>
                     </p>
                   </div>
                 </div>
-              </SpotlightCard>
+              </div>
             </section>
           )}
 
           {/* Interactive Standard / Premium Package Pricing */}
           {tiers.length > 0 && (
-            <section id="package-pricing" className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#2B7A90]">
-                    Select Stay Tier
-                  </p>
-                  <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#173F46] mt-1">
-                    Package Pricing
-                  </h2>
-                </div>
-                <p className="text-xs text-[#222B2C]/70">
-                  Click a tier to update the booking enquiry summary.
+            <section id="package-pricing" className="space-y-5">
+              <div>
+                <h2 className="font-serif text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-[#173F46]">
+                  Package Pricing
+                </h2>
+                <p className="text-sm text-[#222B2C]/75 mt-1">
+                  Select a stay tier to update your booking summary and estimated total.
                 </p>
               </div>
 
@@ -610,158 +634,115 @@ export function PackageDetailInteractive({
                         }
                       }}
                       className={cn(
-                        "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[#FCF8EE] rounded-3xl transition-transform duration-300 hover:-translate-y-0.5",
+                        "group relative flex h-full cursor-pointer flex-col justify-between gap-5 rounded-3xl border p-6 sm:p-7 transition-all duration-300 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[#FCF8EE]",
                         isPremiumTier
-                          ? "focus-visible:ring-[#244F3D]"
-                          : "focus-visible:ring-[#173F46]"
+                          ? isSelected
+                            ? "border-[#244F3D] bg-[#244F3D] text-[#FCF8EE] shadow-[0_22px_48px_-20px_rgba(36,79,61,0.58)] ring-2 ring-[#244F3D] ring-offset-2 ring-offset-[#FCF8EE] focus-visible:ring-[#244F3D]"
+                            : "border-[#244F3D]/80 bg-[#244F3D] text-[#FCF8EE] shadow-[0_12px_28px_-16px_rgba(36,79,61,0.4)] hover:border-[#B5DEC5] focus-visible:ring-[#244F3D]"
+                          : isSelected
+                            ? "border-[#173F46] bg-[#FFF2C7]/45 text-[#173F46] shadow-[0_18px_40px_-18px_rgba(23,63,70,0.22)] ring-2 ring-[#173F46]/25 ring-offset-2 ring-offset-[#FCF8EE] focus-visible:ring-[#173F46]"
+                            : "border-[#D8E0DD] bg-[#FCF8EE] text-[#173F46] shadow-[0_8px_24px_-14px_rgba(23,63,70,0.1)] hover:border-[#2B7A90] focus-visible:ring-[#173F46]"
                       )}
                     >
-                      <SpotlightCard
-                        theme={isPremiumTier ? "dark" : "light"}
-                        spotlightColor={isPremiumTier ? "#B5DEC5" : "#2B7A90"}
-                        intensity={isSelected ? 0.2 : 0.12}
-                        borderGlow={isSelected ? 0.8 : 0.45}
-                        spotlightSize={260}
-                        className={cn(
-                          "h-full p-6 transition-[background-color,border-color,box-shadow] duration-300 border",
-                          isPremiumTier
-                            ? isSelected
-                              ? "border-[#244F3D] ring-2 ring-[#244F3D] ring-offset-2 ring-offset-[#FCF8EE]"
-                              : "border-[#244F3D]/85 hover:ring-2 hover:ring-[#244F3D]/35"
-                            : isSelected
-                              ? "border-[#173F46]/45 ring-2 ring-[#173F46]/25 ring-offset-2 ring-offset-[#FCF8EE]"
-                              : "border-[#D8E0DD] hover:border-[#2B7A90]"
-                        )}
-                        style={
-                          {
-                            "--spotlight-card-surface": isPremiumTier
-                              ? "#244F3D"
-                              : "#FCF8EE",
-                            "--spotlight-card-border": isPremiumTier
-                              ? "rgba(181, 222, 197, 0.4)"
-                              : isSelected
-                                ? "rgba(23, 63, 70, 0.35)"
-                                : "rgba(216, 224, 221, 0.95)",
-                            "--spotlight-card-shadow": isPremiumTier
-                              ? isSelected
-                                ? "0 20px 42px -18px rgba(36, 79, 61, 0.55)"
-                                : "0 10px 26px -14px rgba(36, 79, 61, 0.38)"
-                              : isSelected
-                                ? "0 14px 32px -14px rgba(23, 63, 70, 0.18)"
-                                : "0 4px 16px -6px rgba(23, 63, 70, 0.08)",
-                          } as React.CSSProperties
-                        }
-                      >
-                        <div className="flex h-full flex-col justify-between gap-4">
-                          <div className="space-y-3">
-                            <div className="flex items-center justify-between gap-2">
-                              <span
-                                className={cn(
-                                  "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider transition-colors duration-300",
-                                  isPremiumTier
-                                    ? isSelected
-                                      ? "bg-[#F7E9C8] text-[#244F3D]"
-                                      : "bg-[#1A3B2D] border border-[#B5DEC5]/40 text-[#F7E9C8]"
-                                    : isSelected
-                                      ? "bg-[#E3F3F8] border border-[#8CCCE2] text-[#173F46]"
-                                      : "bg-[#E3F3F8]/80 border border-[#8CCCE2]/70 text-[#173F46]"
-                                )}
-                              >
-                                <Sparkles className="h-3 w-3" />
-                                {tier.name}
-                              </span>
-
-                              <span
-                                className={cn(
-                                  "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors duration-300",
-                                  isPremiumTier
-                                    ? isSelected
-                                      ? "bg-[#B5DEC5] text-[#244F3D]"
-                                      : "border border-[#B5DEC5]/45 text-[#FCF8EE]/90"
-                                    : isSelected
-                                      ? "bg-[#173F46] text-[#FCF8EE]"
-                                      : "border border-[#D8E0DD] text-[#222B2C]/65"
-                                )}
-                              >
-                                {isSelected && <Check className="h-3 w-3" />}
-                                {isSelected ? "Selected" : "Select"}
-                              </span>
-                            </div>
-
-                            <div className="flex items-center gap-2 text-xs font-medium">
-                              <BedDouble
-                                className={cn(
-                                  "h-4 w-4 shrink-0 transition-colors duration-300",
-                                  isPremiumTier
-                                    ? "text-[#B5DEC5]"
-                                    : "text-[#2B7A90]"
-                                )}
-                              />
-                              <span
-                                className={cn(
-                                  "transition-colors duration-300",
-                                  isPremiumTier
-                                    ? "text-[#FCF8EE]/90"
-                                    : "text-[#173F46]"
-                                )}
-                              >
-                                {tier.room_type}
-                              </span>
-                            </div>
-
-                            <div className="pt-1 space-y-1.5">
-                              <p
-                                className={cn(
-                                  "text-[11px] uppercase tracking-wider font-semibold transition-colors duration-300",
-                                  isPremiumTier
-                                    ? "text-[#FCF8EE]/75"
-                                    : "text-[#222B2C]/60"
-                                )}
-                              >
-                                Adult Tariff
-                              </p>
-                              <p
-                                className={cn(
-                                  "font-serif text-2xl font-bold transition-colors duration-300",
-                                  isPremiumTier
-                                    ? "text-[#F7E9C8]"
-                                    : "text-[#173F46]"
-                                )}
-                              >
-                                {tier.adult_price}
-                              </p>
-
-                              {tier.child_price && (
-                                <p
-                                  className={cn(
-                                    "text-sm pt-1 transition-colors duration-300",
-                                    isPremiumTier
-                                      ? "text-[#FCF8EE]/90"
-                                      : "text-[#222B2C]/80"
-                                  )}
-                                >
-                                  <span className="font-semibold">
-                                    Children:
-                                  </span>{" "}
-                                  {tier.child_price}
-                                </p>
-                              )}
-                            </div>
-                          </div>
-
-                          <div
+                      <div className="space-y-4">
+                        <div className="flex items-center justify-between gap-2">
+                          <span
                             className={cn(
-                              "border-t pt-3 text-xs transition-colors duration-300",
+                              "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider transition-colors duration-300",
                               isPremiumTier
-                                ? "border-[#B5DEC5]/25 text-[#B5DEC5]"
-                                : "border-[#D8E0DD] text-[#222B2C]/70"
+                                ? isSelected
+                                  ? "bg-[#F7E9C8] text-[#244F3D]"
+                                  : "border border-[#B5DEC5]/40 bg-[#1A3B2D] text-[#F7E9C8]"
+                                : isSelected
+                                  ? "border border-[#EAD2AC] bg-[#F7E9C8] text-[#173F46]"
+                                  : "border border-[#8CCCE2]/70 bg-[#E3F3F8]/80 text-[#173F46]"
                             )}
                           >
-                            {tier.highlight ??
-                              "Enquiry confirmation verifies availability and exact allocation."}
-                          </div>
+                            <Sparkles className="h-3 w-3" />
+                            {tier.name}
+                          </span>
+
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-semibold transition-colors duration-300",
+                              isPremiumTier
+                                ? isSelected
+                                  ? "bg-[#B5DEC5] text-[#244F3D]"
+                                  : "border border-[#B5DEC5]/45 text-[#FCF8EE]/90"
+                                : isSelected
+                                  ? "bg-[#173F46] text-[#FCF8EE]"
+                                  : "border border-[#D8E0DD] text-[#222B2C]/70"
+                            )}
+                          >
+                            {isSelected && <Check className="h-3 w-3" />}
+                            {isSelected ? "Selected" : "Select"}
+                          </span>
                         </div>
-                      </SpotlightCard>
+
+                        <div
+                          className={cn(
+                            "flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-xs font-medium transition-colors duration-300",
+                            isPremiumTier
+                              ? "bg-[#1B3C2E]/85 text-[#FCF8EE]/95 border border-[#B5DEC5]/20"
+                              : "bg-[#FAF8F0] text-[#173F46] border border-[#D8E0DD]/80"
+                          )}
+                        >
+                          <BedDouble
+                            className={cn(
+                              "h-4 w-4 shrink-0",
+                              isPremiumTier ? "text-[#B5DEC5]" : "text-[#2B7A90]"
+                            )}
+                          />
+                          <span>{tier.room_type}</span>
+                        </div>
+
+                        <div className="space-y-1.5 pt-1">
+                          <p
+                            className={cn(
+                              "text-[11px] uppercase tracking-wider font-semibold",
+                              isPremiumTier
+                                ? "text-[#FCF8EE]/75"
+                                : "text-[#222B2C]/60"
+                            )}
+                          >
+                            Adult Tariff
+                          </p>
+                          <p
+                            className={cn(
+                              "font-serif text-2xl sm:text-[1.75rem] font-bold tracking-tight tabular-nums",
+                              isPremiumTier ? "text-[#F7E9C8]" : "text-[#173F46]"
+                            )}
+                          >
+                            {tier.adult_price}
+                          </p>
+
+                          {tier.child_price && (
+                            <p
+                              className={cn(
+                                "text-sm pt-1 tabular-nums",
+                                isPremiumTier
+                                  ? "text-[#FCF8EE]/90"
+                                  : "text-[#222B2C]/80"
+                              )}
+                            >
+                              <span className="font-semibold">Children:</span>{" "}
+                              {tier.child_price}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div
+                        className={cn(
+                          "border-t pt-3.5 text-xs leading-relaxed",
+                          isPremiumTier
+                            ? "border-[#B5DEC5]/25 text-[#B5DEC5]"
+                            : "border-[#D8E0DD] text-[#222B2C]/75"
+                        )}
+                      >
+                        {tier.highlight ??
+                          "Enquiry confirmation verifies availability and exact allocation."}
+                      </div>
                     </div>
                   );
                 })}
@@ -780,109 +761,277 @@ export function PackageDetailInteractive({
           )}
 
           {/* Package Overview */}
-          <AnimatedContent distance={20} duration={0.6}>
-            <section className="space-y-3 rounded-2xl border border-[#D8E0DD] bg-[#FCF8EE] p-6 sm:p-7 shadow-xs">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#2B7A90]">
-                About This Experience
-              </p>
-              <h2 className="font-serif text-2xl font-bold text-[#173F46]">
-                Package Overview
-              </h2>
-              <p className="text-[#222B2C]/85 leading-relaxed text-[15px]">
+          <AnimatedContent distance={18} duration={0.55}>
+            <section className="rounded-3xl border border-[#D8E0DD] bg-[#FCF8EE] p-6 sm:p-8 shadow-[0_12px_32px_-20px_rgba(23,63,70,0.14)] space-y-3">
+              <div className="flex items-center gap-2.5 text-[#173F46]">
+                <Waves className="h-5 w-5 text-[#2B7A90] shrink-0" />
+                <h2 className="font-serif text-2xl font-bold tracking-[-0.02em]">
+                  Package Overview
+                </h2>
+              </div>
+              <p className="text-[#222B2C]/85 leading-relaxed text-[15px] sm:text-base max-w-[68ch]">
                 {pkg.overview}
               </p>
             </section>
           </AnimatedContent>
 
-          {/* Day-by-Day Itinerary Timeline */}
-          {pkg.itineraries && pkg.itineraries.length > 0 && (
-            <section ref={timelineScopeRef} className="space-y-5">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#2B7A90]">
-                  Day-by-Day Schedule
-                </p>
-                <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#173F46] mt-1">
-                  Itinerary Timeline
-                </h2>
+          {/* DAY-BY-DAY TRAVEL ITINERARY APP TIMELINE */}
+          {itineraries.length > 0 && (
+            <section ref={timelineScopeRef} id="itinerary-timeline" className="space-y-6">
+              <div className="space-y-3">
+                <div>
+                  <h2 className="font-serif text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-[#173F46]">
+                    Itinerary Timeline
+                  </h2>
+                  <p className="text-sm text-[#222B2C]/75 mt-1">
+                    Day-by-day island schedule with stays, meals, transfers, and activities.
+                  </p>
+                </div>
+
+                {/* App-Style Day Selector Pills */}
+                <div
+                  role="tablist"
+                  aria-label="Filter itinerary by day"
+                  className="flex flex-wrap items-center gap-2 pt-0.5"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={selectedDayFilter === null}
+                    onClick={() => setSelectedDayFilter(null)}
+                    className={cn(
+                      "rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer",
+                      selectedDayFilter === null
+                        ? "bg-[#173F46] text-[#F7E9C8] shadow-xs"
+                        : "border border-[#D8E0DD] bg-[#FCF8EE] text-[#173F46] hover:border-[#2B7A90]"
+                    )}
+                  >
+                    All {itineraries.length} Days
+                  </button>
+                  {itineraries.map((day) => {
+                    const active = selectedDayFilter === day.day_number;
+                    return (
+                      <button
+                        key={day.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setSelectedDayFilter(day.day_number)}
+                        className={cn(
+                          "rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer tabular-nums",
+                          active
+                            ? "bg-[#91BFA9] text-[#173F46] shadow-xs ring-1 ring-[#173F46]/15"
+                            : "border border-[#D8E0DD] bg-[#FCF8EE] text-[#173F46]/80 hover:border-[#2B7A90] hover:text-[#173F46]"
+                        )}
+                      >
+                        Day {day.day_number}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
-              <div className="relative pl-7 sm:pl-9 space-y-6 before:content-[''] before:absolute before:left-2.5 sm:before:left-3.5 before:top-4 before:bottom-4 before:w-0.5 before:bg-[#8CCCE2]">
-                {pkg.itineraries.map((day) => (
-                  <div key={day.id} className="itin-day-card relative">
-                    <span
-                      aria-hidden="true"
-                      className="absolute -left-7 sm:-left-9 top-5 flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-full border-2 border-[#FCF8EE] bg-[#173F46] text-xs font-bold text-[#F7E9C8] shadow-xs"
+              <div className="space-y-8">
+                {visibleItineraries.map((day) => {
+                  const activitiesList =
+                    day.activities && day.activities.length > 0
+                      ? day.activities
+                      : [day.description];
+                  const usedDayImages = new Set<string>();
+
+                  return (
+                    <article
+                      key={day.id}
+                      id={`itinerary-day-${day.day_number}`}
+                      className="space-y-4"
                     >
-                      {day.day_number}
-                    </span>
+                      {/* Deep Ocean Teal Day Summary Card (Reference Header Style) */}
+                      <div className="rounded-3xl bg-gradient-to-br from-[#173F46] via-[#173F46] to-[#123339] p-5 sm:p-6 text-[#FCF8EE] shadow-[0_18px_40px_-20px_rgba(23,63,70,0.52)]">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="space-y-1 min-w-0">
+                            <h3 className="font-serif text-xl sm:text-2xl font-bold leading-snug text-[#FCF8EE]">
+                              Day {day.day_number}: {day.title}
+                            </h3>
+                            <p className="text-xs sm:text-sm text-[#B5DEC5]">
+                              {activitiesList.length} Scheduled{" "}
+                              {activitiesList.length === 1 ? "Activity" : "Activities"}
+                              {day.stay_location ? ` • ${day.stay_location}` : ""}
+                            </p>
+                          </div>
 
-                    <div className="rounded-2xl border border-[#D8E0DD] bg-[#FCF8EE] p-5 sm:p-6 shadow-xs transition-colors hover:border-[#8CCCE2]">
-                      <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3">
-                        <span className="inline-flex items-center rounded-full bg-[#173F46] px-3 py-1 text-xs font-semibold text-[#FCF8EE]">
-                          Day {day.day_number}
-                        </span>
-
-                        <div className="flex flex-wrap items-center gap-2 text-xs">
                           {day.stay_location && (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E3F3F8] border border-[#8CCCE2]/50 px-3 py-1 font-medium text-[#173F46]">
-                              <BedDouble className="h-3.5 w-3.5 text-[#2B7A90]" />
+                            <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#91BFA9] px-3 py-1.5 text-xs font-bold text-[#173F46] shadow-xs shrink-0">
+                              <MapPin className="h-3.5 w-3.5 shrink-0" />
                               {day.stay_location}
                             </span>
                           )}
-                          {day.meals && (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F7E9C8]/80 border border-[#EAD2AC] px-3 py-1 font-medium text-[#173F46]">
-                              <Utensils className="h-3.5 w-3.5 text-[#173F46]" />
-                              {day.meals}
-                            </span>
-                          )}
                         </div>
+
+                        {(day.stay_location || day.meals) && (
+                          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[#FCF8EE]/15 pt-3 text-xs text-[#FCF8EE]/90">
+                            {day.stay_location && (
+                              <span className="inline-flex items-center gap-1.5">
+                                <BedDouble className="h-3.5 w-3.5 text-[#8CCCE2]" />
+                                Stay: {day.stay_location}
+                              </span>
+                            )}
+                            {day.meals && (
+                              <span className="inline-flex items-center gap-1.5">
+                                <Utensils className="h-3.5 w-3.5 text-[#F7E9C8]" />
+                                Meals: {day.meals}
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
 
-                      <h3 className="font-serif text-lg sm:text-xl font-bold text-[#173F46]">
-                        {day.title}
-                      </h3>
+                      {/* Vertical Dashed Timeline Connecting Individual Activity Cards */}
+                      <div className="relative pl-11 sm:pl-14 space-y-3.5">
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute left-[17px] sm:left-[19px] top-6 bottom-6 border-l-2 border-dashed border-[#8CCCE2]"
+                        />
 
-                      {day.activities && day.activities.length > 0 ? (
-                        <ul className="mt-3.5 space-y-2 text-sm text-[#222B2C]/85">
-                          {day.activities.map((act, actIdx) => (
-                            <li
+                        {activitiesList.map((act, actIdx) => {
+                          const timing = extractActivityTiming(act);
+                          const category = getActivityCategory(act);
+                          const candidateMedia = getActivityVisualMedia(
+                            act,
+                            day.stay_location
+                          );
+                          const media =
+                            candidateMedia && !usedDayImages.has(candidateMedia.src)
+                              ? (() => {
+                                  usedDayImages.add(candidateMedia.src);
+                                  return candidateMedia;
+                                })()
+                              : null;
+
+                          return (
+                            <div
                               key={`${day.id}-${actIdx}`}
-                              className="flex items-start gap-2.5"
+                              className="itin-activity-card relative"
                             >
-                              <ItineraryActivityIcon text={act} />
-                              <span className="leading-relaxed">{act}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <p className="mt-2.5 text-sm text-[#222B2C]/80 leading-relaxed">
-                          {day.description}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                ))}
+                              {/* Circular Timeline Node Icon */}
+                              <span
+                                aria-hidden="true"
+                                className="absolute -left-11 sm:-left-14 top-4 flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border-2 border-[#FCF8EE] bg-[#E3F3F8] ring-1 ring-[#8CCCE2] shadow-xs"
+                              >
+                                <ItineraryActivityIcon
+                                  text={act}
+                                  className="mt-0 h-4 w-4 text-[#173F46]"
+                                />
+                              </span>
+
+                              {/* Individual Warm Ivory Activity Card */}
+                              <div className="rounded-2xl border border-[#D8E0DD] bg-[#FCF8EE] p-4 sm:p-5 shadow-[0_8px_24px_-16px_rgba(23,63,70,0.16)] transition-[border-color,box-shadow,transform] duration-200 hover:border-[#2B7A90]/55 hover:shadow-[0_14px_30px_-18px_rgba(23,63,70,0.22)]">
+                                {media?.wide ? (
+                                  <div className="space-y-3">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <span
+                                        className={cn(
+                                          "inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold",
+                                          CATEGORY_PILL_TONE[category.tone]
+                                        )}
+                                      >
+                                        {category.label}
+                                      </span>
+                                      {timing && (
+                                        <span className="inline-flex items-center gap-1 rounded-full bg-[#F7E9C8]/90 px-2.5 py-0.5 text-[11px] font-semibold text-[#173F46]">
+                                          <Clock className="h-3 w-3 text-[#2B7A90]" />
+                                          {timing}
+                                        </span>
+                                      )}
+                                    </div>
+
+                                    <p className="text-[15px] font-medium leading-snug text-[#173F46]">
+                                      {act}
+                                    </p>
+
+                                    <div className="relative h-36 sm:h-44 w-full overflow-hidden rounded-xl border border-[#D8E0DD]">
+                                      <Image
+                                        src={media.src}
+                                        alt={media.alt}
+                                        fill
+                                        sizes="(max-width: 768px) 100vw, 560px"
+                                        className="object-cover"
+                                      />
+                                    </div>
+
+                                    {day.stay_location && (
+                                      <p className="flex items-center gap-1.5 text-xs text-[#222B2C]/70">
+                                        <MapPin className="h-3.5 w-3.5 text-[#2B7A90]" />
+                                        {day.stay_location}
+                                      </p>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <div className="flex items-center justify-between gap-4">
+                                    <div className="min-w-0 flex-1 space-y-2">
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        {timing && (
+                                          <span className="inline-flex items-center gap-1 rounded-full bg-[#F7E9C8]/90 px-2.5 py-0.5 text-[11px] font-semibold text-[#173F46]">
+                                            <Clock className="h-3 w-3 text-[#2B7A90]" />
+                                            {timing}
+                                          </span>
+                                        )}
+                                        <span
+                                          className={cn(
+                                            "inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold",
+                                            CATEGORY_PILL_TONE[category.tone]
+                                          )}
+                                        >
+                                          {category.label}
+                                        </span>
+                                      </div>
+
+                                      <p className="text-[15px] font-medium leading-snug text-[#173F46]">
+                                        {act}
+                                      </p>
+                                    </div>
+
+                                    {media && (
+                                      <div className="relative h-20 w-20 sm:h-24 sm:w-24 shrink-0 overflow-hidden rounded-xl border border-[#D8E0DD] shadow-2xs">
+                                        <Image
+                                          src={media.src}
+                                          alt={media.alt}
+                                          fill
+                                          sizes="96px"
+                                          className="object-cover"
+                                        />
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
             </section>
           )}
 
-          {/* Optional Water Sports (All 7 Activities with Icons, Dive Options & Dynamic Pricing) */}
+          {/* Optional Water Sports */}
           {optionalOptions.length > 0 && (
             <section
               ref={sportsScopeRef}
               id="optional-water-sports"
-              className="rounded-2xl border border-[#8CCCE2]/70 bg-pale-aqua-section p-5 sm:p-7 space-y-5 shadow-xs"
+              className="rounded-3xl border border-[#8CCCE2]/70 bg-pale-aqua-section p-6 sm:p-8 space-y-6 shadow-[0_14px_36px_-22px_rgba(23,63,70,0.16)]"
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#173F46] text-[#8CCCE2] shadow-xs">
+                <div className="flex items-center gap-3.5">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#173F46] text-[#8CCCE2] shadow-xs">
                     <Waves className="h-5 w-5" />
                   </span>
                   <div>
-                    <h2 className="font-serif text-xl sm:text-2xl font-bold text-[#173F46]">
+                    <h2 className="font-serif text-xl sm:text-2xl font-bold tracking-[-0.02em] text-[#173F46]">
                       Optional Water Sports
                     </h2>
-                    <p className="text-xs text-[#173F46]/75">
+                    <p className="text-xs sm:text-sm text-[#173F46]/75">
                       Add optional excursions to include them in your booking estimate &amp; enquiry
                     </p>
                   </div>
@@ -890,7 +1039,7 @@ export function PackageDetailInteractive({
                 <Badge variant="sand">Charged Separately</Badge>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {optionalOptions.map((sport) => {
                   const qty = selectedActivityQty[sport.id] ?? 0;
                   const isSelected = qty > 0;
@@ -916,11 +1065,10 @@ export function PackageDetailInteractive({
                         "ws-activity-card flex flex-col justify-between gap-3.5 rounded-2xl border bg-[#FCF8EE] p-4 sm:p-5 text-[#173F46] transition-[border-color,box-shadow] duration-200",
                         hasVariants && "sm:col-span-2",
                         isSelected
-                          ? "border-[#173F46] ring-2 ring-[#2B7A90]/45 shadow-md"
+                          ? "border-[#173F46] ring-2 ring-[#2B7A90]/40 shadow-md"
                           : "border-[#D8E0DD] shadow-xs hover:border-[#2B7A90] hover:shadow-sm"
                       )}
                     >
-                      {/* Top Header Row: Icon + Name + Price + Add / Added Controls */}
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="flex items-start gap-3 min-w-0">
                           <span
@@ -950,7 +1098,7 @@ export function PackageDetailInteractive({
                               )}
                             </div>
 
-                            <p className="mt-1 font-serif text-base font-bold text-[#173F46]">
+                            <p className="mt-1 font-serif text-base font-bold text-[#173F46] tabular-nums">
                               {formatActivityPriceText(effectivePrice, effectiveUnit)}
                             </p>
                           </div>
@@ -997,7 +1145,6 @@ export function PackageDetailInteractive({
                         </div>
                       </div>
 
-                      {/* Sub-options selector (e.g., Scuba Diving Dive Options) */}
                       {hasVariants && (
                         <div
                           role="radiogroup"
@@ -1040,7 +1187,7 @@ export function PackageDetailInteractive({
                                   </span>
                                   {variant.label}
                                 </span>
-                                <span className="font-serif text-sm font-bold text-[#173F46] shrink-0">
+                                <span className="font-serif text-sm font-bold text-[#173F46] shrink-0 tabular-nums">
                                   {formatActivityPriceText(
                                     variant.price,
                                     variant.price_unit
@@ -1052,7 +1199,6 @@ export function PackageDetailInteractive({
                         </div>
                       )}
 
-                      {/* Quantity Stepper & Selected Line Detail */}
                       {isSelected && (
                         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#8CCCE2]/55 bg-[#E3F3F8]/55 px-3.5 py-2 text-xs">
                           <div className="flex flex-wrap items-center gap-1.5 text-[#173F46]">
@@ -1064,7 +1210,7 @@ export function PackageDetailInteractive({
                                 : sport.name}
                             </span>
                             {effectivePrice !== null && (
-                              <span className="font-bold text-[#173F46]">
+                              <span className="font-bold text-[#173F46] tabular-nums">
                                 • {formatINR(effectivePrice * qty)}
                               </span>
                             )}
@@ -1085,7 +1231,7 @@ export function PackageDetailInteractive({
                             </button>
                             <span
                               data-testid={`qty-${sport.id}`}
-                              className="min-w-[1.25rem] text-center font-bold text-[#173F46]"
+                              className="min-w-[1.25rem] text-center font-bold text-[#173F46] tabular-nums"
                             >
                               {qty}
                             </span>
@@ -1106,21 +1252,21 @@ export function PackageDetailInteractive({
                 })}
               </div>
 
-              {/* Additional Activities Price & Package Total Summary */}
+              {/* Activities & Package Total Ledger */}
               <div
                 data-testid="optional-activities-summary"
                 className="rounded-2xl border border-[#D8E0DD] bg-[#FCF8EE] p-5 sm:p-6 space-y-4 shadow-xs"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D8E0DD] pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D8E0DD] pb-3.5">
                   <div>
                     <h3 className="font-serif text-lg font-bold text-[#173F46]">
                       Selected Optional Activities
                     </h3>
-                    <p className="text-[11px] text-[#222B2C]/65">
+                    <p className="text-xs text-[#222B2C]/65 mt-0.5">
                       Optional water sports subtotal is calculated separately from the package tariff
                     </p>
                   </div>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#E3F3F8] border border-[#8CCCE2]/70 px-3 py-1 text-xs font-bold text-[#173F46]">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#E3F3F8] border border-[#8CCCE2]/70 px-3 py-1 text-xs font-bold text-[#173F46] tabular-nums">
                     <CountUp
                       to={selectedOptionalActivities.length}
                       duration={0.35}
@@ -1159,7 +1305,7 @@ export function PackageDetailInteractive({
                         </div>
 
                         <div className="flex items-center gap-3">
-                          <span className="font-semibold text-xs sm:text-sm text-[#173F46]">
+                          <span className="font-semibold text-xs sm:text-sm text-[#173F46] tabular-nums">
                             {act.unit_price !== null
                               ? `${formatINR(act.unit_price)} × ${act.quantity} = ${formatINR(
                                   act.unit_price * act.quantity
@@ -1191,7 +1337,6 @@ export function PackageDetailInteractive({
                   </p>
                 )}
 
-                {/* Separate Package Price, Activities Subtotal, and Estimated Total */}
                 <div className="rounded-xl border border-[#D8E0DD] bg-[#FAF8F0] p-4 space-y-2.5 text-xs sm:text-sm">
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-[#222B2C]/80">
@@ -1251,9 +1396,9 @@ export function PackageDetailInteractive({
           )}
 
           {/* Included & Excluded */}
-          <AnimatedContent distance={20} duration={0.6}>
+          <AnimatedContent distance={18} duration={0.55}>
             <section className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-              <div className="rounded-2xl border border-[#8CCCE2]/70 bg-[#E3F3F8]/80 p-6 flex flex-col">
+              <div className="rounded-3xl border border-[#8CCCE2]/70 bg-[#E3F3F8]/75 p-6 sm:p-7 flex flex-col shadow-xs">
                 <h2 className="font-serif text-xl font-bold text-[#173F46] mb-4">
                   Included Package Features
                 </h2>
@@ -1261,13 +1406,13 @@ export function PackageDetailInteractive({
                   {pkg.included_services.map((item) => (
                     <li key={item} className="flex items-start gap-2.5">
                       <CheckCircle2 className="h-4 w-4 text-[#2B7A90] shrink-0 mt-0.5" />
-                      <span>{item}</span>
+                      <span className="leading-relaxed">{item}</span>
                     </li>
                   ))}
                 </ul>
               </div>
 
-              <div className="rounded-2xl border border-[#D8E0DD] bg-[#FCF8EE] p-6 flex flex-col">
+              <div className="rounded-3xl border border-[#D8E0DD] bg-[#FCF8EE] p-6 sm:p-7 flex flex-col shadow-xs">
                 <h2 className="font-serif text-xl font-bold text-[#173F46] mb-4">
                   Excluded / Add-On Charges
                 </h2>
@@ -1275,7 +1420,7 @@ export function PackageDetailInteractive({
                   {pkg.excluded_services.map((item) => (
                     <li key={item} className="flex items-start gap-2.5">
                       <XCircle className="h-4 w-4 text-[#222B2C]/45 shrink-0 mt-0.5" />
-                      <span>{item}</span>
+                      <span className="leading-relaxed">{item}</span>
                     </li>
                   ))}
                 </ul>
@@ -1284,10 +1429,10 @@ export function PackageDetailInteractive({
           </AnimatedContent>
 
           {/* Accommodation & Travel Guidance */}
-          <AnimatedContent distance={20} duration={0.6}>
+          <AnimatedContent distance={18} duration={0.55}>
             <section className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-              <div className="rounded-2xl border border-[#D8E0DD] bg-[#FCF8EE] p-6 space-y-2.5 shadow-xs">
-                <h2 className="font-serif text-lg font-bold text-[#173F46] flex items-center gap-2">
+              <div className="rounded-3xl border border-[#D8E0DD] bg-[#FCF8EE] p-6 sm:p-7 space-y-2.5 shadow-xs">
+                <h2 className="font-serif text-lg font-bold text-[#173F46] flex items-center gap-2.5">
                   <BedDouble className="h-5 w-5 text-[#2B7A90]" />
                   Accommodation Information
                 </h2>
@@ -1295,8 +1440,8 @@ export function PackageDetailInteractive({
                   {pkg.accommodation_info}
                 </p>
               </div>
-              <div className="rounded-2xl border border-[#D8E0DD] bg-[#FCF8EE] p-6 space-y-2.5 shadow-xs">
-                <h2 className="font-serif text-lg font-bold text-[#173F46] flex items-center gap-2">
+              <div className="rounded-3xl border border-[#D8E0DD] bg-[#FCF8EE] p-6 sm:p-7 space-y-2.5 shadow-xs">
+                <h2 className="font-serif text-lg font-bold text-[#173F46] flex items-center gap-2.5">
                   <Plane className="h-5 w-5 text-[#2B7A90]" />
                   Travel &amp; Permit Guidance
                 </h2>
@@ -1307,16 +1452,16 @@ export function PackageDetailInteractive({
             </section>
           </AnimatedContent>
 
-          {/* Important Conditions & Required Identity / PCC Guidance */}
+          {/* Important Conditions & Identity Documents */}
           {((pkg.important_conditions && pkg.important_conditions.length > 0) ||
             (pkg.document_requirements &&
               pkg.document_requirements.length > 0)) && (
-            <AnimatedContent distance={20} duration={0.6}>
+            <AnimatedContent distance={18} duration={0.55}>
               <section className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 {pkg.important_conditions &&
                   pkg.important_conditions.length > 0 && (
-                    <div className="rounded-2xl border border-[#EAD2AC] bg-[#F7E9C8]/55 p-6 flex flex-col space-y-3 shadow-xs">
-                      <h2 className="font-serif text-lg font-bold text-[#173F46] flex items-center gap-2">
+                    <div className="rounded-3xl border border-[#EAD2AC] bg-[#F7E9C8]/55 p-6 sm:p-7 flex flex-col space-y-3 shadow-xs">
+                      <h2 className="font-serif text-lg font-bold text-[#173F46] flex items-center gap-2.5">
                         <AlertCircle className="h-5 w-5 text-[#173F46] shrink-0" />
                         Important Package Conditions
                       </h2>
@@ -1333,10 +1478,10 @@ export function PackageDetailInteractive({
 
                 {pkg.document_requirements &&
                   pkg.document_requirements.length > 0 && (
-                    <div className="rounded-2xl border border-[#8CCCE2]/70 bg-[#E3F3F8]/70 p-6 flex flex-col space-y-3 shadow-xs">
-                      <h2 className="font-serif text-lg font-bold text-[#173F46] flex items-center gap-2">
+                    <div className="rounded-3xl border border-[#8CCCE2]/70 bg-[#E3F3F8]/70 p-6 sm:p-7 flex flex-col space-y-3 shadow-xs">
+                      <h2 className="font-serif text-lg font-bold text-[#173F46] flex items-center gap-2.5">
                         <FileCheck2 className="h-5 w-5 text-[#2B7A90] shrink-0" />
-                        Identity Documents &amp; PCC Guidance
+                        Identity Documents &amp; Permit Guidance
                       </h2>
                       <ul className="space-y-2.5 text-sm text-[#222B2C]/85 flex-1">
                         {pkg.document_requirements.map((doc) => (
@@ -1353,16 +1498,16 @@ export function PackageDetailInteractive({
           )}
         </div>
 
-        {/* RIGHT COLUMN: STICKY INTERACTIVE ENQUIRY BOOKING PANEL */}
+        {/* RIGHT COLUMN: STICKY ATELIER BOOKING PANEL */}
         <aside id="booking-panel" className="lg:col-span-5 lg:sticky lg:top-24">
-          <div className="rounded-3xl border border-[#D8E0DD] bg-[#FCF8EE] p-6 sm:p-7 shadow-xl space-y-6">
+          <div className="overflow-hidden rounded-3xl border border-[#D8E0DD] bg-[#FCF8EE] shadow-[0_24px_64px_-24px_rgba(23,63,70,0.24)]">
             <div
               data-testid="booking-summary-banner"
               className={cn(
-                "rounded-2xl border p-5 space-y-3 transition-[background-color,border-color,color,box-shadow] duration-300",
+                "border-b p-6 sm:p-7 space-y-3.5 transition-[background-color,border-color,color] duration-300",
                 isPremiumSelected
-                  ? "bg-[#244F3D] border-[#244F3D] text-[#FCF8EE] shadow-[0_18px_36px_-16px_rgba(36,79,61,0.5)]"
-                  : "bg-[#FCF8EE] border-[#D8E0DD] text-[#173F46] shadow-[0_8px_24px_-10px_rgba(23,63,70,0.14)]"
+                  ? "bg-[#244F3D] border-[#1A3B2D] text-[#FCF8EE]"
+                  : "bg-[#FFF2C7]/75 border-[#EAD2AC] text-[#173F46]"
               )}
             >
               <div className="flex items-center justify-between gap-2">
@@ -1406,10 +1551,8 @@ export function PackageDetailInteractive({
                       <p
                         data-testid="booking-adult-price"
                         className={cn(
-                          "font-serif text-2xl sm:text-[1.65rem] font-bold transition-colors duration-300",
-                          isPremiumSelected
-                            ? "text-[#F7E9C8]"
-                            : "text-[#173F46]"
+                          "font-serif text-2xl sm:text-[1.75rem] font-bold tracking-tight tabular-nums transition-colors duration-300",
+                          isPremiumSelected ? "text-[#F7E9C8]" : "text-[#173F46]"
                         )}
                       >
                         {activeTier.adult_price}
@@ -1417,10 +1560,10 @@ export function PackageDetailInteractive({
                     </div>
                     <span
                       className={cn(
-                        "text-xs shrink-0 transition-colors duration-300",
+                        "rounded-full px-2.5 py-1 text-xs font-medium shrink-0 transition-colors duration-300",
                         isPremiumSelected
-                          ? "text-[#F7E9C8]/85"
-                          : "text-[#173F46]/75"
+                          ? "bg-[#1A3B2D] text-[#F7E9C8]/90"
+                          : "bg-[#FCF8EE]/90 text-[#173F46]"
                       )}
                     >
                       {pkg.duration_label}
@@ -1432,16 +1575,14 @@ export function PackageDetailInteractive({
                       "border-t pt-3 space-y-1.5 text-xs transition-colors duration-300",
                       isPremiumSelected
                         ? "border-[#B5DEC5]/25 text-[#FCF8EE]/90"
-                        : "border-[#D8E0DD] text-[#222B2C]/85"
+                        : "border-[#EAD2AC] text-[#222B2C]/85"
                     )}
                   >
                     <p className="flex items-center gap-2">
                       <BedDouble
                         className={cn(
                           "h-3.5 w-3.5 shrink-0 transition-colors duration-300",
-                          isPremiumSelected
-                            ? "text-[#B5DEC5]"
-                            : "text-[#2B7A90]"
+                          isPremiumSelected ? "text-[#B5DEC5]" : "text-[#2B7A90]"
                         )}
                       />
                       <span>
@@ -1477,17 +1618,13 @@ export function PackageDetailInteractive({
                     <p
                       className={cn(
                         "flex items-start gap-1.5 pt-0.5 transition-colors duration-300",
-                        isPremiumSelected
-                          ? "text-[#B5DEC5]"
-                          : "text-[#222B2C]/75"
+                        isPremiumSelected ? "text-[#B5DEC5]" : "text-[#222B2C]/75"
                       )}
                     >
                       <Info
                         className={cn(
                           "h-3.5 w-3.5 shrink-0 mt-0.5 transition-colors duration-300",
-                          isPremiumSelected
-                            ? "text-[#B5DEC5]"
-                            : "text-[#2B7A90]"
+                          isPremiumSelected ? "text-[#B5DEC5]" : "text-[#2B7A90]"
                         )}
                       />
                       <span>
@@ -1503,7 +1640,7 @@ export function PackageDetailInteractive({
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-[#173F46] px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#FCF8EE]">
                       {pkg.package_type_label ?? pkg.category}
                     </span>
-                    <span className="text-xs font-medium text-[#173F46]/75">
+                    <span className="rounded-full bg-[#FCF8EE]/90 px-2.5 py-1 text-xs font-medium text-[#173F46]">
                       {pkg.duration_label}
                     </span>
                   </div>
@@ -1511,7 +1648,7 @@ export function PackageDetailInteractive({
                     <div className="flex flex-wrap items-baseline gap-1.5">
                       <p
                         data-testid="booking-couple-price"
-                        className="font-serif text-2xl sm:text-[1.65rem] font-bold text-[#173F46]"
+                        className="font-serif text-2xl sm:text-[1.75rem] font-bold tracking-tight text-[#173F46] tabular-nums"
                       >
                         {pkg.starting_price !== null
                           ? formatINR(pkg.starting_price)
@@ -1525,7 +1662,7 @@ export function PackageDetailInteractive({
                       )}
                     </div>
                   </div>
-                  <div className="border-t border-[#D8E0DD] pt-3 space-y-1.5 text-xs text-[#222B2C]/85">
+                  <div className="border-t border-[#EAD2AC] pt-3 space-y-1.5 text-xs text-[#222B2C]/85">
                     <p className="flex items-center gap-2">
                       <BedDouble className="h-3.5 w-3.5 shrink-0 text-[#2B7A90]" />
                       <span>
@@ -1542,27 +1679,71 @@ export function PackageDetailInteractive({
                   </div>
                 </>
               )}
+
+              <div
+                className={cn(
+                  "flex items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-xs transition-colors duration-300",
+                  isPremiumSelected
+                    ? "bg-[#1A3B2D] text-[#FCF8EE] border border-[#B5DEC5]/20"
+                    : "bg-[#FCF8EE]/90 text-[#173F46] border border-[#EAD2AC]"
+                )}
+              >
+                <div className="min-w-0">
+                  <p className="font-semibold">
+                    Estimated Total{" "}
+                    <span
+                      className={cn(
+                        "font-normal",
+                        isPremiumSelected
+                          ? "text-[#B5DEC5]"
+                          : "text-[#222B2C]/70"
+                      )}
+                    >
+                      ({packageEstimate.travellerBreakdownLabel})
+                    </span>
+                  </p>
+                  {selectedOptionalActivities.length > 0 && (
+                    <p
+                      className={cn(
+                        "text-[11px]",
+                        isPremiumSelected ? "text-[#B5DEC5]" : "text-[#2B7A90]"
+                      )}
+                    >
+                      Includes {selectedOptionalActivities.length} optional activity
+                      {selectedOptionalActivities.length > 1 ? " entries" : ""}
+                    </p>
+                  )}
+                </div>
+                <span className="font-serif text-base font-bold leading-normal shrink-0 tabular-nums">
+                  {displayEstMin !== null
+                    ? formatMoneyRange(displayEstMin, displayEstMax)
+                    : packageEstimate.estimatedTotalLabel}
+                </span>
+              </div>
             </div>
 
-            <EnquiryForm
-              defaultPackage={{
-                id: pkg.id,
-                title: enquiryPackageTitle,
-                destinationName: pkg.destination?.name,
-              }}
-              bookingMode={isCouplePackage ? "couple" : "standard"}
-              tierSummary={tierSummary}
-              selectedAccommodation={selectedAccommodationLabel}
-              selectedActivities={selectedOptionalActivities}
-              packageEstimate={packageEstimate}
-              adults={adults}
-              childCount={children}
-              onAdultsChange={setAdults}
-              onChildCountChange={setChildren}
-              defaultUser={
-                user ? { fullName: user.fullName, email: user.email } : null
-              }
-            />
+            <div className="pkg-booking-form p-6 sm:p-7">
+              <EnquiryForm
+                defaultPackage={{
+                  id: pkg.id,
+                  title: enquiryPackageTitle,
+                  destinationName: pkg.destination?.name,
+                }}
+                bookingMode={isCouplePackage ? "couple" : "standard"}
+                tierSummary={tierSummary}
+                selectedAccommodation={selectedAccommodationLabel}
+                selectedActivities={selectedOptionalActivities}
+                packageEstimate={packageEstimate}
+                adults={adults}
+                childCount={children}
+                defaultPreferredDate={initialPreferredDate || undefined}
+                onAdultsChange={setAdults}
+                onChildCountChange={setChildren}
+                defaultUser={
+                  user ? { fullName: user.fullName, email: user.email } : null
+                }
+              />
+            </div>
           </div>
         </aside>
       </div>

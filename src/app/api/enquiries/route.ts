@@ -209,6 +209,7 @@ export async function POST(request: NextRequest) {
         notifications: {
           email: notifications.emailOutcome.status,
           whatsapp: notifications.whatsappOutcome.status,
+          customerEmail: notifications.customerEmailOutcome.status,
         },
       },
       { status: 201 }

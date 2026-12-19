@@ -30,8 +30,17 @@ export function LoginForm({ redirectTo = "/dashboard" }: { redirectTo?: string }
           name="email"
           type="email"
           required
+          aria-invalid={Boolean(state.fieldErrors?.email?.length)}
+          aria-describedby={
+            state.fieldErrors?.email?.length ? "login-email-error" : undefined
+          }
           placeholder="you@example.com"
         />
+        {state.fieldErrors?.email?.[0] && (
+          <p id="login-email-error" className="text-xs text-red-700">
+            {state.fieldErrors.email[0]}
+          </p>
+        )}
       </div>
 
       <div className="space-y-1.5">
@@ -49,12 +58,25 @@ export function LoginForm({ redirectTo = "/dashboard" }: { redirectTo?: string }
           name="password"
           type="password"
           required
+          aria-invalid={Boolean(state.fieldErrors?.password?.length)}
+          aria-describedby={
+            state.fieldErrors?.password?.length ? "login-password-error" : undefined
+          }
           placeholder="••••••••"
         />
+        {state.fieldErrors?.password?.[0] && (
+          <p id="login-password-error" className="text-xs text-red-700">
+            {state.fieldErrors.password[0]}
+          </p>
+        )}
       </div>
 
       {state.error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div
+          role="alert"
+          aria-live="polite"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
           {state.error}
         </div>
       )}
@@ -87,8 +109,17 @@ export function RegisterForm() {
           id="reg-name"
           name="fullName"
           required
+          aria-invalid={Boolean(state.fieldErrors?.fullName?.length)}
+          aria-describedby={
+            state.fieldErrors?.fullName?.length ? "reg-name-error" : undefined
+          }
           placeholder="Your full name"
         />
+        {state.fieldErrors?.fullName?.[0] && (
+          <p id="reg-name-error" className="text-xs text-red-700">
+            {state.fieldErrors.fullName[0]}
+          </p>
+        )}
       </div>
 
       <div className="space-y-1.5">
@@ -97,8 +128,17 @@ export function RegisterForm() {
           id="reg-phone"
           name="phone"
           type="tel"
+          aria-invalid={Boolean(state.fieldErrors?.phone?.length)}
+          aria-describedby={
+            state.fieldErrors?.phone?.length ? "reg-phone-error" : undefined
+          }
           placeholder="+91 9XXXXXXXXX"
         />
+        {state.fieldErrors?.phone?.[0] && (
+          <p id="reg-phone-error" className="text-xs text-red-700">
+            {state.fieldErrors.phone[0]}
+          </p>
+        )}
       </div>
 
       <div className="space-y-1.5">
@@ -108,8 +148,17 @@ export function RegisterForm() {
           name="email"
           type="email"
           required
+          aria-invalid={Boolean(state.fieldErrors?.email?.length)}
+          aria-describedby={
+            state.fieldErrors?.email?.length ? "reg-email-error" : undefined
+          }
           placeholder="you@example.com"
         />
+        {state.fieldErrors?.email?.[0] && (
+          <p id="reg-email-error" className="text-xs text-red-700">
+            {state.fieldErrors.email[0]}
+          </p>
+        )}
       </div>
 
       <div className="space-y-1.5">
@@ -120,18 +169,35 @@ export function RegisterForm() {
           type="password"
           required
           minLength={8}
+          aria-invalid={Boolean(state.fieldErrors?.password?.length)}
+          aria-describedby={
+            state.fieldErrors?.password?.length ? "reg-password-error" : undefined
+          }
           placeholder="Create a strong password"
         />
+        {state.fieldErrors?.password?.[0] && (
+          <p id="reg-password-error" className="text-xs text-red-700">
+            {state.fieldErrors.password[0]}
+          </p>
+        )}
       </div>
 
       {state.error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div
+          role="alert"
+          aria-live="polite"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
           {state.error}
         </div>
       )}
 
       {state.success && (
-        <div className="rounded-xl border border-[#91BFA9] bg-[#EBF3EE] px-4 py-3 text-sm text-[#173F46]">
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-xl border border-[#91BFA9] bg-[#EBF3EE] px-4 py-3 text-sm text-[#173F46]"
+        >
           {state.success}
         </div>
       )}
@@ -174,17 +240,34 @@ export function ForgotPasswordForm() {
           name="email"
           type="email"
           required
+          aria-invalid={Boolean(state.fieldErrors?.email?.length)}
+          aria-describedby={
+            state.fieldErrors?.email?.length ? "forgot-email-error" : undefined
+          }
           placeholder="you@example.com"
         />
+        {state.fieldErrors?.email?.[0] && (
+          <p id="forgot-email-error" className="text-xs text-red-700">
+            {state.fieldErrors.email[0]}
+          </p>
+        )}
       </div>
 
       {state.error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div
+          role="alert"
+          aria-live="polite"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
           {state.error}
         </div>
       )}
       {state.success && (
-        <div className="rounded-xl border border-[#91BFA9] bg-[#EBF3EE] px-4 py-3 text-sm text-[#173F46]">
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-xl border border-[#91BFA9] bg-[#EBF3EE] px-4 py-3 text-sm text-[#173F46]"
+        >
           {state.success}
         </div>
       )}
@@ -222,8 +305,17 @@ export function ResetPasswordForm() {
           type="password"
           required
           minLength={8}
+          aria-invalid={Boolean(state.fieldErrors?.password?.length)}
+          aria-describedby={
+            state.fieldErrors?.password?.length ? "new-password-error" : undefined
+          }
           placeholder="At least 8 characters"
         />
+        {state.fieldErrors?.password?.[0] && (
+          <p id="new-password-error" className="text-xs text-red-700">
+            {state.fieldErrors.password[0]}
+          </p>
+        )}
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="confirm-password">Confirm New Password</Label>
@@ -233,17 +325,36 @@ export function ResetPasswordForm() {
           type="password"
           required
           minLength={8}
+          aria-invalid={Boolean(state.fieldErrors?.confirmPassword?.length)}
+          aria-describedby={
+            state.fieldErrors?.confirmPassword?.length
+              ? "confirm-password-error"
+              : undefined
+          }
           placeholder="Re-enter password"
         />
+        {state.fieldErrors?.confirmPassword?.[0] && (
+          <p id="confirm-password-error" className="text-xs text-red-700">
+            {state.fieldErrors.confirmPassword[0]}
+          </p>
+        )}
       </div>
 
       {state.error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div
+          role="alert"
+          aria-live="polite"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
           {state.error}
         </div>
       )}
       {state.success && (
-        <div className="rounded-xl border border-[#91BFA9] bg-[#EBF3EE] px-4 py-3 text-sm text-[#173F46] space-y-2">
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-xl border border-[#91BFA9] bg-[#EBF3EE] px-4 py-3 text-sm text-[#173F46] space-y-2"
+        >
           <p>{state.success}</p>
           <Link
             href="/dashboard"

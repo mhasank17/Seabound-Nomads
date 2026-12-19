@@ -1,10 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search, SlidersHorizontal, X } from "lucide-react";
+import { Calendar, Search, SlidersHorizontal, Users, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { PackageCard } from "@/components/cards/package-card";
+import { formatDateDisplay } from "@/lib/utils";
 import type { Destination, TourPackage } from "@/types/database";
 
 const CATEGORIES = [
@@ -22,11 +23,15 @@ export function PackageCatalog({
   destinations,
   initialDestination = "",
   initialCategory = "All",
+  initialDate = "",
+  initialTravellers = "",
 }: {
   packages: TourPackage[];
   destinations: Destination[];
   initialDestination?: string;
   initialCategory?: string;
+  initialDate?: string;
+  initialTravellers?: string;
 }) {
   const [search, setSearch] = useState("");
   const [selectedDestination, setSelectedDestination] = useState(initialDestination);
@@ -34,6 +39,8 @@ export function PackageCatalog({
     initialCategory || "All"
   );
   const [maxDays, setMaxDays] = useState<string>("all");
+  const [searchDate, setSearchDate] = useState(initialDate);
+  const [searchTravellers, setSearchTravellers] = useState(initialTravellers);
 
   const filtered = useMemo(() => {
     return packages.filter((pkg) => {
@@ -70,8 +77,50 @@ export function PackageCatalog({
     selectedCategory !== "All" ||
     maxDays !== "all";
 
+  function clearFilters() {
+    setSearch("");
+    setSelectedDestination("");
+    setSelectedCategory("All");
+    setMaxDays("all");
+  }
+
   return (
     <div className="space-y-8">
+      {(searchDate || searchTravellers) && (
+        <div
+          data-testid="package-trip-context"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#8CCCE2]/80 bg-[#E3F3F8]/80 px-4 py-3 text-xs text-[#173F46]"
+        >
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-semibold uppercase tracking-wider text-[#173F46]/80">
+              Trip Details Carried Over:
+            </span>
+            {searchDate && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D8E0DD] bg-[#FCF8EE] px-3 py-1 font-semibold text-[#173F46]">
+                <Calendar className="h-3.5 w-3.5 text-[#2B7A90]" />
+                {formatDateDisplay(searchDate)}
+              </span>
+            )}
+            {searchTravellers && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D8E0DD] bg-[#FCF8EE] px-3 py-1 font-semibold text-[#173F46]">
+                <Users className="h-3.5 w-3.5 text-[#2B7A90]" />
+                {searchTravellers} Traveller{searchTravellers === "1" ? "" : "s"}
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setSearchDate("");
+              setSearchTravellers("");
+            }}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#173F46] hover:underline cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+            Clear trip details
+          </button>
+        </div>
+      )}
       {/* Search & Filter Controls */}
       <div className="rounded-2xl border border-[#D8E0DD] bg-[#FCF8EE] p-5 shadow-xs space-y-4">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
@@ -120,12 +169,7 @@ export function PackageCatalog({
                 type="button"
                 variant="outline"
                 className="w-full"
-                onClick={() => {
-                  setSearch("");
-                  setSelectedDestination("");
-                  setSelectedCategory("All");
-                  setMaxDays("all");
-                }}
+                onClick={clearFilters}
               >
                 <X className="h-4 w-4" />
                 Reset
@@ -162,18 +206,29 @@ export function PackageCatalog({
 
       {/* Results Grid */}
       {filtered.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[#D8E0DD] bg-[#FCF8EE] p-12 text-center space-y-3">
+        <div className="rounded-2xl border border-dashed border-[#D8E0DD] bg-[#FCF8EE] p-12 text-center space-y-4">
           <p className="font-serif text-2xl font-bold text-[#173F46]">
             No matching packages found
           </p>
           <p className="text-sm text-[#252C2D]/75">
             Try clearing a filter or submit a custom itinerary enquiry for your dates.
           </p>
+          {hasFilters && (
+            <Button type="button" variant="outline" size="sm" onClick={clearFilters}>
+              <X className="h-4 w-4" />
+              Reset All Filters
+            </Button>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-7 md:grid-cols-2 lg:grid-cols-3">
           {filtered.map((pkg) => (
-            <PackageCard key={pkg.id} pkg={pkg} />
+            <PackageCard
+              key={pkg.id}
+              pkg={pkg}
+              preferredDate={searchDate}
+              travellersCount={searchTravellers}
+            />
           ))}
         </div>
       )}

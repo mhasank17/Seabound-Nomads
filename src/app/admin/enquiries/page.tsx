@@ -1,15 +1,18 @@
 import { EnquiriesManager } from "@/components/admin/enquiries-manager";
 import { createAdminSupabaseClient, createServerSupabaseClient } from "@/lib/supabase/server";
-import type { Enquiry, NotificationLog } from "@/types/database";
+import type { Booking, Enquiry, NotificationLog } from "@/types/database";
 
 export default async function AdminEnquiriesPage() {
   const serverClient = await createServerSupabaseClient();
   const db = createAdminSupabaseClient() ?? serverClient;
   if (!db) return null;
 
-  const [{ data: enquiries }, { data: logs }] = await Promise.all([
+  const [{ data: enquiries }, { data: logs }, { data: bookings }] = await Promise.all([
     db.from("enquiries").select("*").order("created_at", { ascending: false }),
     db.from("notification_logs").select("*").order("created_at", { ascending: false }),
+    db
+      .from("bookings")
+      .select("id, enquiry_id, booking_reference, confirmed_price_note, status"),
   ]);
 
   return (
@@ -30,6 +33,7 @@ export default async function AdminEnquiriesPage() {
       <EnquiriesManager
         initialEnquiries={(enquiries as Enquiry[] | null) ?? []}
         initialLogs={(logs as NotificationLog[] | null) ?? []}
+        initialBookings={(bookings as Array<Pick<Booking, "id" | "enquiry_id" | "booking_reference" | "confirmed_price_note" | "status">> | null) ?? []}
       />
     </div>
   );

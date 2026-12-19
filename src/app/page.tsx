@@ -2,32 +2,30 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
-  CheckCircle2,
   Compass,
   FileCheck2,
   MapPin,
-  MessageCircle,
   ShieldCheck,
-  Sparkles,
-  Star,
   Waves,
 } from "lucide-react";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { FadeIn } from "@/components/motion/reveal";
 import { ExpandableGallery } from "@/components/home/expandable-gallery";
 import { TravellerMemoriesGallery } from "@/components/home/traveller-memories-gallery";
+import {
+  TestimonialsCard,
+  type TestimonialItem,
+} from "@/components/home/testimonials-card";
 import { PackageCard } from "@/components/cards/package-card";
 import { HeroSearchBar } from "@/components/home/hero-search-bar";
+import { HeroRevealContent } from "@/components/home/hero-reveal-content";
 import { AbstractOceanHeroBg } from "@/components/home/abstract-ocean-hero-bg";
 import {
   OceanBannerBackdrop,
   OrganicSectionAura,
 } from "@/components/ui/ocean-decor";
-import { EnquiryForm } from "@/components/enquiry/enquiry-form";
-import { businessConfig, getWhatsAppDirectLink } from "@/config/business";
 import { getCurrentNavbarUser } from "@/lib/auth-user";
 import {
   getActivePackages,
@@ -35,22 +33,28 @@ import {
   getPublishedDestinations,
 } from "@/lib/data/queries";
 
-const SAMPLE_TESTIMONIALS = [
+const SAMPLE_TESTIMONIALS: TestimonialItem[] = [
   {
+    id: "ananya-karthik",
     name: "Ananya & Karthik R.",
-    trip: "Sample Review — Agatti & Bangaram",
+    location: "Agatti & Bangaram",
+    badge: "Sample Review",
     quote:
       "Having our Lakshadweep e-permit timeline, Kochi flight alignment, and Bangaram lagoon boat transfers coordinated in one place made the whole trip effortless.",
   },
   {
+    id: "suresh-menon",
     name: "Dr. Suresh Menon",
-    trip: "Sample Review — Kadmat & Kavaratti",
+    location: "Kadmat & Kavaratti",
+    badge: "Sample Review",
     quote:
       "Clear, honest communication with zero hidden charges. Our family loved the glass-bottom coral tour and calm lagoon kayaking.",
   },
   {
+    id: "meera-nair",
     name: "Meera Nair",
-    trip: "Sample Review — Minicoy & Kalpeni",
+    location: "Minicoy & Kalpeni",
+    badge: "Sample Review",
     quote:
       "From port embarkation guidelines in Kochi to seeing the 1885 Minicoy Lighthouse, every practical detail was explained accurately ahead of time.",
   },
@@ -78,12 +82,8 @@ export default async function HomePage() {
     tagline: dest.tagline,
     href: `/destinations/${dest.slug}`,
   }));
-  const packages = packagesRes.data;
-  const featuredPackages = packages.slice(0, 3);
+  const featuredPackages = packagesRes.data.slice(0, 3);
   const activities = activitiesRes.data.slice(0, 4);
-  const whatsappUrl = getWhatsAppDirectLink(
-    `Hello ${businessConfig.agencyName}, I would like help planning a Lakshadweep trip.`
-  );
 
   return (
     <div className="flex min-h-screen flex-col bg-[#FCF8EE]">
@@ -93,59 +93,7 @@ export default async function HomePage() {
         {/* HERO SECTION */}
         <AbstractOceanHeroBg>
           <div className="relative z-10 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 pt-20 pb-32 lg:pt-24 lg:pb-36">
-            <div className="max-w-2xl space-y-6">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#173F46]/15 bg-[#FCF8EE]/85 backdrop-blur-md px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-[#173F46] shadow-xs">
-                <Sparkles className="h-3.5 w-3.5 text-[#2B7A90]" />
-                Union Territory of Lakshadweep • India
-              </div>
-
-              <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl font-bold leading-[1.08] tracking-tight text-[#173F46]">
-                Discover India&apos;s Untouched Coral Atolls
-              </h1>
-
-              <p className="text-base sm:text-lg text-[#1D2D30] leading-relaxed max-w-xl font-medium">
-                Thoughtfully planned island stays, scuba and lagoon adventures, and
-                transparent entry permit guidance across Agatti, Bangaram, Kadmat,
-                Kavaratti, Minicoy, Kalpeni, and Thinnakara.
-              </p>
-
-              <div className="flex flex-wrap items-center gap-3.5 pt-2">
-                <Link href="/destinations">
-                  <Button
-                    variant="default"
-                    size="lg"
-                    className="shadow-md hover:bg-[#102E33]"
-                  >
-                    Explore Destinations
-                    <ArrowRight className="h-4 w-4" />
-                  </Button>
-                </Link>
-                <Link href="/packages">
-                  <Button
-                    variant="cream"
-                    size="lg"
-                    className="border border-[#173F46]/15 bg-[#FCF8EE]/90 hover:bg-[#F7E9C8]"
-                  >
-                    Browse Packages
-                  </Button>
-                </Link>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-6 pt-3 text-xs sm:text-sm font-medium text-[#173F46]">
-                <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4 text-[#2B7A90]" />
-                  Official e-Permit Guidance
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4 text-[#2B7A90]" />
-                  Kochi Flight &amp; Ship Coordination
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4 text-[#2B7A90]" />
-                  Enquiry-First Personal Concierge
-                </span>
-              </div>
-            </div>
+            <HeroRevealContent />
           </div>
         </AbstractOceanHeroBg>
 
@@ -382,34 +330,12 @@ export default async function HomePage() {
                 What Travellers Value Most
               </h2>
               <p className="text-sm text-[#222B2C]/75 mt-2">
-                Illustrative guest feedback highlighting what matters for Lakshadweep
-                holidays—replace with verified customer reviews in production.
+                Illustrative guest stories highlighting what travellers value most on
+                Lakshadweep island journeys.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-              {SAMPLE_TESTIMONIALS.map((item) => (
-                <div
-                  key={item.name}
-                  className="rounded-2xl border border-[#D8E0DD] bg-[#FCF8EE] p-6 shadow-xs flex flex-col justify-between"
-                >
-                  <div>
-                    <div className="flex items-center gap-1 text-[#2B7A90] mb-4">
-                      {Array.from({ length: 5 }).map((_, i) => (
-                        <Star key={i} className="h-4 w-4 fill-current" />
-                      ))}
-                    </div>
-                    <p className="text-sm text-[#222B2C]/85 leading-relaxed">
-                      &ldquo;{item.quote}&rdquo;
-                    </p>
-                  </div>
-                  <div className="mt-5 pt-4 border-t border-[#D8E0DD]">
-                    <p className="font-semibold text-sm text-[#173F46]">{item.name}</p>
-                    <p className="text-xs text-[#222B2C]/65">{item.trip}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
+            <TestimonialsCard items={SAMPLE_TESTIMONIALS} />
           </div>
         </section>
 
@@ -418,69 +344,6 @@ export default async function HomePage() {
           <OrganicSectionAura variant="aqua-sand" />
           <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 lg:py-20">
             <TravellerMemoriesGallery />
-          </div>
-        </section>
-
-        {/* CONTACT & QUICK BOOKING ENQUIRY SECTION */}
-        <section className="relative overflow-hidden bg-aqua-sand-section py-16 lg:py-22 border-t border-[#D8E0DD]">
-          <OrganicSectionAura variant="aqua-sand" />
-          <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-start">
-              <div className="lg:col-span-5 space-y-5">
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#2B7A90]">
-                  Start Planning
-                </p>
-                <h2 className="font-serif text-3xl sm:text-4xl font-bold text-[#173F46]">
-                  Request a Tailored Lakshadweep Itinerary
-                </h2>
-                <p className="text-[#222B2C]/80 leading-relaxed">
-                  Share your travel dates and preferred islands. Every enquiry receives a
-                  unique reference number and stays pending while our specialists verify
-                  real availability, permits, and ferry timings.
-                </p>
-
-                <div className="rounded-2xl border border-[#D8E0DD] bg-[#FCF8EE] p-5 space-y-3 shadow-xs">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[#222B2C]/55">
-                    Official Travel Reminders
-                  </p>
-                  <ul className="space-y-2 text-sm text-[#222B2C]/80">
-                    <li className="flex items-start gap-2">
-                      <CheckCircle2 className="h-4 w-4 text-[#2B7A90] shrink-0 mt-0.5" />
-                      Apply for Entry Permits at least 14 days ahead via{" "}
-                      <span className="font-medium text-[#173F46]">
-                        lak.e-permit.utl.gov.in
-                      </span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <CheckCircle2 className="h-4 w-4 text-[#2B7A90] shrink-0 mt-0.5" />
-                      Best lagoon season runs from October through March.
-                    </li>
-                  </ul>
-                  {whatsappUrl && (
-                    <a
-                      href={whatsappUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 rounded-full bg-[#173F46] px-5 py-2.5 text-xs font-semibold text-[#FCF8EE] hover:bg-[#8CCCE2] hover:text-[#173F46] transition-colors mt-2"
-                    >
-                      <MessageCircle className="h-4 w-4 text-[#8CCCE2]" />
-                      Chat on WhatsApp
-                    </a>
-                  )}
-                </div>
-              </div>
-
-              <div className="lg:col-span-7 rounded-3xl border border-[#D8E0DD] bg-[#FCF8EE] p-6 sm:p-8 shadow-lg">
-                <EnquiryForm
-                  packages={packages}
-                  defaultUser={
-                    user
-                      ? { fullName: user.fullName, email: user.email }
-                      : null
-                  }
-                />
-              </div>
-            </div>
           </div>
         </section>
       </main>

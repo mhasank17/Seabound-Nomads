@@ -13,10 +13,8 @@ const NAV_LINKS = [
   { href: "/destinations", label: "Destinations" },
   { href: "/packages", label: "Packages" },
   { href: "/activities", label: "Activities" },
-  { href: "/hotels", label: "Hotels & Resorts" },
   { href: "/gallery", label: "Gallery" },
-  { href: "/travel-info", label: "Travel Info" },
-  { href: "/contact", label: "Contact" },
+  { href: "/contact", label: "Contact Us" },
 ];
 
 export interface NavbarUser {
@@ -111,6 +109,7 @@ export function Navbar({ user }: { user?: NavbarUser | null }) {
           onClick={() => setMobileOpen((prev) => !prev)}
           className="lg:hidden inline-flex items-center justify-center rounded-xl p-2.5 text-[#173F46] hover:bg-[#91BFA9]/20"
           aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
+          aria-expanded={mobileOpen}
         >
           {mobileOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
         </button>
@@ -161,7 +160,7 @@ export function Navbar({ user }: { user?: NavbarUser | null }) {
             ) : (
               <Link href="/login" onClick={() => setMobileOpen(false)}>
                 <Button variant="outline" className="w-full justify-center">
-                  Customer Sign In / Register
+                  Sign In
                 </Button>
               </Link>
             )}

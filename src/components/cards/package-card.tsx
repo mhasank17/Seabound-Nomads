@@ -7,7 +7,27 @@ import { EnquiryModalButton } from "@/components/enquiry/enquiry-modal";
 import { formatINR } from "@/lib/utils";
 import type { TourPackage } from "@/types/database";
 
-export function PackageCard({ pkg }: { pkg: TourPackage }) {
+export function PackageCard({
+  pkg,
+  preferredDate = "",
+  travellersCount = "",
+}: {
+  pkg: TourPackage;
+  preferredDate?: string;
+  travellersCount?: string;
+}) {
+  const detailParams = new URLSearchParams();
+  if (preferredDate) detailParams.set("date", preferredDate);
+  if (travellersCount) detailParams.set("travellers", travellersCount);
+  const detailHref = `/packages/${pkg.slug}${
+    detailParams.toString() ? `?${detailParams.toString()}` : ""
+  }`;
+  const parsedAdults = travellersCount ? Number(travellersCount) : NaN;
+  const safeDefaultAdults =
+    Number.isInteger(parsedAdults) && parsedAdults >= 1 && parsedAdults <= 30
+      ? parsedAdults
+      : undefined;
+
   return (
     <div className="group flex flex-col overflow-hidden rounded-2xl border border-[#D8E0DD] bg-[#FCF8EE] shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-[#8CCCE2] hover:shadow-xl">
       <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#E3F3F8]">
@@ -45,7 +65,7 @@ export function PackageCard({ pkg }: { pkg: TourPackage }) {
         </div>
 
         <h3 className="font-serif text-xl font-bold text-[#173F46] leading-snug line-clamp-2">
-          <Link href={`/packages/${pkg.slug}`} className="hover:text-[#252C2D] transition-colors">
+          <Link href={detailHref} className="hover:text-[#252C2D] transition-colors">
             {pkg.title}
           </Link>
         </h3>
@@ -82,7 +102,7 @@ export function PackageCard({ pkg }: { pkg: TourPackage }) {
 
         <div className="mt-4 grid grid-cols-2 gap-2.5">
           <Button asChild variant="outline" size="sm" className="w-full">
-            <Link href={`/packages/${pkg.slug}`}>
+            <Link href={detailHref}>
               View Details
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
@@ -97,6 +117,8 @@ export function PackageCard({ pkg }: { pkg: TourPackage }) {
               title: pkg.title,
               destinationName: pkg.destination?.name,
             }}
+            defaultPreferredDate={preferredDate || undefined}
+            defaultAdults={safeDefaultAdults}
           />
         </div>
       </div>

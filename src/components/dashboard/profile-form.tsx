@@ -39,7 +39,16 @@ export function ProfileUpdateForm({
           name="fullName"
           required
           defaultValue={profile.full_name}
+          aria-invalid={Boolean(state.fieldErrors?.fullName?.length)}
+          aria-describedby={
+            state.fieldErrors?.fullName?.length ? "prof-name-error" : undefined
+          }
         />
+        {state.fieldErrors?.fullName?.[0] && (
+          <p id="prof-name-error" className="text-xs text-red-700">
+            {state.fieldErrors.fullName[0]}
+          </p>
+        )}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -50,8 +59,17 @@ export function ProfileUpdateForm({
             name="phone"
             type="tel"
             defaultValue={profile.phone ?? ""}
+            aria-invalid={Boolean(state.fieldErrors?.phone?.length)}
+            aria-describedby={
+              state.fieldErrors?.phone?.length ? "prof-phone-error" : undefined
+            }
             placeholder="+91 9XXXXXXXXX"
           />
+          {state.fieldErrors?.phone?.[0] && (
+            <p id="prof-phone-error" className="text-xs text-red-700">
+              {state.fieldErrors.phone[0]}
+            </p>
+          )}
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="prof-city">City</Label>
@@ -59,18 +77,35 @@ export function ProfileUpdateForm({
             id="prof-city"
             name="city"
             defaultValue={profile.city ?? ""}
+            aria-invalid={Boolean(state.fieldErrors?.city?.length)}
+            aria-describedby={
+              state.fieldErrors?.city?.length ? "prof-city-error" : undefined
+            }
             placeholder="Kochi, Bengaluru..."
           />
+          {state.fieldErrors?.city?.[0] && (
+            <p id="prof-city-error" className="text-xs text-red-700">
+              {state.fieldErrors.city[0]}
+            </p>
+          )}
         </div>
       </div>
 
       {state.error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+        <div
+          role="alert"
+          aria-live="polite"
+          className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+        >
           {state.error}
         </div>
       )}
       {state.success && (
-        <div className="rounded-xl border border-[#91BFA9] bg-[#EBF3EE] px-3 py-2 text-xs text-[#173F46]">
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-xl border border-[#91BFA9] bg-[#EBF3EE] px-3 py-2 text-xs text-[#173F46]"
+        >
           {state.success}
         </div>
       )}

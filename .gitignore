@@ -22,3 +22,10 @@ next-env.d.ts
 .gemini/
 photo/
 .impeccable/config.local.json
+ 
+# Temporary browser testing screenshots 
+/desktop-*.png 
+/mobile-*.png 
+/home-*.png 
+# Temporary browser profiles 
+/.edge-*/

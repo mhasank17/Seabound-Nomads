@@ -4,6 +4,7 @@ import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { OrganicSectionAura } from "@/components/ui/ocean-decor";
 import { PackageDetailInteractive } from "@/components/packages/package-detail-interactive";
+import "./package-detail.css";
 import { getCurrentNavbarUser } from "@/lib/auth-user";
 import { getActivePackages, getPackageBySlug } from "@/lib/data/queries";
 
@@ -36,10 +37,22 @@ export async function generateMetadata({
 
 export default async function PackageDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ date?: string; travellers?: string }>;
 }) {
-  const { slug } = await params;
+  const [{ slug }, sp] = await Promise.all([params, searchParams]);
+  const safeDate =
+    sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : "";
+  const parsedTravellers = sp.travellers ? Number(sp.travellers) : NaN;
+  const safeTravellers =
+    Number.isInteger(parsedTravellers) &&
+    parsedTravellers >= 1 &&
+    parsedTravellers <= 30
+      ? parsedTravellers
+      : undefined;
+
   const [user, { data: pkg }] = await Promise.all([
     getCurrentNavbarUser(),
     getPackageBySlug(slug),
@@ -67,6 +80,8 @@ export default async function PackageDetailPage({
           pkg={pkg}
           user={user}
           galleryImages={galleryImages}
+          initialPreferredDate={safeDate}
+          initialTravellers={safeTravellers}
         />
       </main>
 

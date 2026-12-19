@@ -1,9 +1,20 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Mail, MapPin, Phone, Clock, MessageCircle } from "lucide-react";
+import { Instagram, Mail, MessageCircle, Phone } from "lucide-react";
 import { businessConfig, getWhatsAppDirectLink } from "@/config/business";
+import SocialFlipButton from "@/components/social-flip-button";
+import { AnimatedIslandFooterArt } from "@/components/layout/animated-island-footer-art";
 
-const ISLAND_LINKS = [
+const EXPLORE_LINKS = [
+  { href: "/", label: "Home" },
+  { href: "/destinations", label: "Discover the Islands" },
+  { href: "/packages", label: "Tour Packages" },
+  { href: "/activities", label: "Water Activities" },
+  { href: "/hotels", label: "Hotels & Resorts" },
+  { href: "/gallery", label: "Gallery" },
+];
+
+const DESTINATION_LINKS = [
   { slug: "agatti", label: "Agatti Island" },
   { slug: "bangaram", label: "Bangaram Island" },
   { slug: "kavaratti", label: "Kavaratti Island" },
@@ -13,245 +24,183 @@ const ISLAND_LINKS = [
   { slug: "thinnakara", label: "Thinnakara Island" },
 ];
 
+const DESK_LINKS = [
+  { href: "/travel-info", label: "Entry Permit Guidelines" },
+  { href: "/contact", label: "Contact Us" },
+  { href: "/dashboard", label: "Customer Portal" },
+  { href: "/admin", label: "Admin" },
+];
+
+const DEFAULT_EMAIL = "seaboundnomads@gmail.com";
+const DEFAULT_PHONE = "+91 98952 83393";
+const DEFAULT_WHATSAPP_DISPLAY = "+91 92921 44863";
+const DEFAULT_WHATSAPP_URL = "https://wa.me/919292144863";
+const DEFAULT_INSTAGRAM = "https://www.instagram.com/seabound.nomads/";
+
+const linkClass =
+  "inline-flex items-center gap-1.5 text-sm text-[#4D453C] transition-colors duration-200 hover:text-[#0B46C8] focus-visible:text-[#0B46C8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B46C8]";
+
+function instagramHandle(url: string) {
+  try {
+    const name = new URL(url).pathname.split("/").filter(Boolean)[0];
+    return name ? `@${name}` : "@seabound.nomads";
+  } catch {
+    return "@seabound.nomads";
+  }
+}
+
 export function Footer() {
-  const whatsappUrl = getWhatsAppDirectLink(
-    `Hello ${businessConfig.agencyName}, I would like to enquire about a Lakshadweep tour package.`
-  );
+  const email = businessConfig.contactEmail ?? DEFAULT_EMAIL;
+  const phone = businessConfig.contactPhone ?? DEFAULT_PHONE;
+  const phoneHref = `tel:${phone.replace(/[^\d+]/g, "")}`;
+  const whatsappUrl = getWhatsAppDirectLink() ?? DEFAULT_WHATSAPP_URL;
+  const whatsappDisplay = businessConfig.whatsappNumber ?? DEFAULT_WHATSAPP_DISPLAY;
+  const instagramUrl = businessConfig.social.instagram ?? DEFAULT_INSTAGRAM;
+  const year = new Date().getFullYear();
 
   return (
-    <footer className="relative overflow-hidden bg-[#173F46] text-[#FFF2C7]/85 mt-auto">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 overflow-hidden"
-      >
-        <div
-          className="absolute inset-0 bg-cover bg-center opacity-[0.07] mix-blend-soft-light"
-          style={{ backgroundImage: "url('/images/ocean-wash-texture.jpg')" }}
-        />
-        <div className="ocean-organic-grain absolute inset-0 opacity-[0.05]" />
-        <div
-          className="absolute -top-24 right-[10%] h-72 w-72 rounded-full blur-3xl opacity-30"
-          style={{
-            background:
-              "radial-gradient(circle, rgba(140,204,226,0.55) 0%, rgba(23,63,70,0) 70%)",
-          }}
-        />
-        <div
-          className="absolute -bottom-24 left-[8%] h-64 w-72 rounded-full blur-3xl opacity-20"
-          style={{
-            background:
-              "radial-gradient(circle, rgba(234,210,172,0.45) 0%, rgba(23,63,70,0) 70%)",
-          }}
-        />
-        <svg
-          viewBox="0 0 1440 80"
-          preserveAspectRatio="none"
-          className="absolute top-0 left-0 h-8 w-full opacity-25"
-        >
-          <path
-            d="M0,44 C360,0 1080,88 1440,36 L1440,0 L0,0 Z"
-            fill="rgba(140, 204, 226, 0.32)"
-          />
-        </svg>
-      </div>
-      <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-16 pb-12">
-        <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-12">
+    <footer
+      id="site-footer"
+      className="relative mt-auto overflow-hidden border-t border-[#112A63]/10 bg-[#FAE8D0] text-[#4D453C]"
+    >
+      {/* Upper Cream Footer Links & Contact Band */}
+      <div className="relative z-10 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 pt-6 sm:pt-7 pb-4">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8">
           {/* Brand Column */}
-          <div className="lg:col-span-4 space-y-4">
-            <Link href="/" className="inline-flex items-center gap-2.5">
-              <span className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full ring-1 ring-[#8CCCE2]/50">
+          <div className="lg:col-span-5 space-y-2.5">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2.5 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0B46C8]"
+            >
+              <span className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full ring-1 ring-[#112A63]/20">
                 <Image
                   src="/images/logo.png"
                   alt={`${businessConfig.agencyName} logo`}
                   fill
-                  sizes="48px"
+                  sizes="40px"
                   className="object-cover"
                 />
               </span>
               <div>
-                <p className="font-serif text-xl font-bold text-[#F7E9C8] leading-none">
+                <p className="font-serif text-lg font-bold text-[#112A63] leading-none">
                   {businessConfig.agencyName}
                 </p>
-                <p className="text-[11px] uppercase tracking-[0.16em] text-[#8CCCE2] mt-1">
+                <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-[#0B46C8] mt-1">
                   Coral Atoll Specialists
                 </p>
               </div>
             </Link>
-            <p className="text-sm leading-relaxed text-[#FCF8EE]/80 max-w-sm">
+
+            <p className="max-w-sm text-[13px] leading-snug text-[#4D453C]">
               {businessConfig.description}
             </p>
-            <div className="flex flex-wrap gap-3 pt-2">
-              {whatsappUrl && (
-                <a
-                  href={whatsappUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-full bg-[#F7E9C8] px-4 py-2 text-xs font-semibold text-[#173F46] hover:bg-[#8CCCE2] transition-colors"
-                >
-                  <MessageCircle className="h-4 w-4" />
-                  WhatsApp Concierge
-                </a>
-              )}
-              {businessConfig.social.instagram && (
-                <a
-                  href={businessConfig.social.instagram}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="rounded-full border border-[#8CCCE2]/35 px-3.5 py-2 text-xs font-medium text-[#F7E9C8] hover:border-[#8CCCE2] hover:text-[#8CCCE2] transition-colors"
-                >
-                  Instagram
-                </a>
-              )}
-              {businessConfig.social.facebook && (
-                <a
-                  href={businessConfig.social.facebook}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="rounded-full border border-[#8CCCE2]/35 px-3.5 py-2 text-xs font-medium text-[#F7E9C8] hover:border-[#8CCCE2] hover:text-[#8CCCE2] transition-colors"
-                >
-                  Facebook
-                </a>
-              )}
-              {businessConfig.social.youtube && (
-                <a
-                  href={businessConfig.social.youtube}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="rounded-full border border-[#8CCCE2]/35 px-3.5 py-2 text-xs font-medium text-[#F7E9C8] hover:border-[#8CCCE2] hover:text-[#8CCCE2] transition-colors"
-                >
-                  YouTube
-                </a>
-              )}
+
+            <div className="pt-1">
+              <SocialFlipButton
+                variant="light"
+                className="!border-[#112A63]/15 !bg-[#FCF8EE]/90 !p-1.5"
+              />
             </div>
           </div>
 
-          {/* Explore Links */}
-          <div className="lg:col-span-2 space-y-3">
-            <h4 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#F7E9C8]">
-              Explore
-            </h4>
-            <ul className="space-y-2.5 text-sm">
-              <li>
-                <Link href="/packages" className="hover:text-[#8CCCE2] transition-colors">
-                  Tour Packages
-                </Link>
-              </li>
-              <li>
-                <Link href="/activities" className="hover:text-[#8CCCE2] transition-colors">
-                  Water Activities
-                </Link>
-              </li>
-              <li>
-                <Link href="/hotels" className="hover:text-[#8CCCE2] transition-colors">
-                  Hotels & Resorts
-                </Link>
-              </li>
-              <li>
-                <Link href="/gallery" className="hover:text-[#8CCCE2] transition-colors">
-                  Photo Gallery
-                </Link>
-              </li>
-              <li>
-                <Link href="/travel-info" className="hover:text-[#8CCCE2] transition-colors">
-                  Permits & Travel Guide
-                </Link>
-              </li>
-              <li>
-                <Link href="/contact" className="hover:text-[#8CCCE2] transition-colors">
-                  Contact & Enquiry
-                </Link>
-              </li>
-            </ul>
-          </div>
+          {/* Navigation & Contact Columns */}
+          <div className="lg:col-span-7 grid grid-cols-1 gap-5 sm:grid-cols-[1fr_1fr_1.25fr]">
+            {/* Explore */}
+            <nav aria-label="Explore" className="space-y-2">
+              <h3 className="text-sm font-semibold text-[#112A63]">Explore</h3>
+              <ul className="space-y-1">
+                {EXPLORE_LINKS.map((item) => (
+                  <li key={item.href}>
+                    <Link href={item.href} className={linkClass}>
+                      {item.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
 
-          {/* Islands */}
-          <div className="lg:col-span-3 space-y-3">
-            <h4 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#F7E9C8]">
-              Lakshadweep Islands
-            </h4>
-            <ul className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
-              {ISLAND_LINKS.map((island) => (
-                <li key={island.slug}>
-                  <Link
-                    href={`/destinations/${island.slug}`}
-                    className="hover:text-[#8CCCE2] transition-colors"
-                  >
-                    {island.label}
-                  </Link>
+            {/* Lakshadweep Islands */}
+            <nav aria-label="Lakshadweep Islands" className="space-y-2">
+              <h3 className="text-sm font-semibold text-[#112A63]">
+                Destinations
+              </h3>
+              <ul className="space-y-1">
+                {DESTINATION_LINKS.map((island) => (
+                  <li key={island.slug}>
+                    <Link
+                      href={`/destinations/${island.slug}`}
+                      className={linkClass}
+                    >
+                      {island.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+
+            {/* Travel Desk & Contact */}
+            <div className="space-y-2">
+              <h3 className="text-sm font-semibold text-[#112A63]">
+                Get in Touch
+              </h3>
+              <ul className="space-y-1.5">
+                <li>
+                  <a href={`mailto:${email}`} className={`${linkClass} break-words`}>
+                    <Mail className="h-3.5 w-3.5 shrink-0 text-[#0B46C8]" />
+                    <span>{email}</span>
+                  </a>
                 </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Contact & Hours */}
-          <div className="lg:col-span-3 space-y-3">
-            <h4 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#F7E9C8]">
-              Travel Desk
-            </h4>
-            <ul className="space-y-3 text-sm">
-              <li className="flex items-start gap-2.5">
-                <MapPin className="h-4 w-4 text-[#8CCCE2] shrink-0 mt-0.5" />
-                <span>
-                  {businessConfig.officeAddress ??
-                    "Lakshadweep & Kochi Gateway Operations (configure NEXT_PUBLIC_OFFICE_ADDRESS)"}
-                </span>
-              </li>
-              <li className="flex items-center gap-2.5">
-                <Phone className="h-4 w-4 text-[#8CCCE2] shrink-0" />
-                {businessConfig.contactPhone ? (
+                <li>
                   <a
-                    href={`tel:${businessConfig.contactPhone}`}
-                    className="hover:text-[#8CCCE2] transition-colors"
+                    href={whatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={linkClass}
                   >
-                    {businessConfig.contactPhone}
+                    <MessageCircle className="h-3.5 w-3.5 shrink-0 text-[#0B46C8]" />
+                    <span>{whatsappDisplay}</span>
                   </a>
-                ) : (
-                  <span className="text-[#F7E9C8]/65">
-                    Configure NEXT_PUBLIC_CONTACT_PHONE
-                  </span>
-                )}
-              </li>
-              <li className="flex items-center gap-2.5">
-                <Mail className="h-4 w-4 text-[#8CCCE2] shrink-0" />
-                {businessConfig.contactEmail ? (
+                </li>
+                <li>
+                  <a href={phoneHref} className={linkClass}>
+                    <Phone className="h-3.5 w-3.5 shrink-0 text-[#0B46C8]" />
+                    <span>{phone}</span>
+                  </a>
+                </li>
+                <li>
                   <a
-                    href={`mailto:${businessConfig.contactEmail}`}
-                    className="hover:text-[#8CCCE2] transition-colors"
+                    href={instagramUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={linkClass}
                   >
-                    {businessConfig.contactEmail}
+                    <Instagram className="h-3.5 w-3.5 shrink-0 text-[#0B46C8]" />
+                    <span>{instagramHandle(instagramUrl)}</span>
                   </a>
-                ) : (
-                  <span className="text-[#F7E9C8]/65">
-                    Configure NEXT_PUBLIC_CONTACT_EMAIL
-                  </span>
-                )}
-              </li>
-              <li className="flex items-center gap-2.5">
-                <Clock className="h-4 w-4 text-[#8CCCE2] shrink-0" />
-                <span>{businessConfig.officeHours}</span>
-              </li>
-            </ul>
+                </li>
+              </ul>
+            </div>
           </div>
         </div>
 
-        <div className="mt-12 border-t border-[#8CCCE2]/25 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#F7E9C8]/75">
+        {/* Corniche-style Compact Divider & Single-Row Copyright */}
+        <div className="mt-5 border-t border-[#112A63]/15 pt-3.5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between text-xs text-[#4D453C]/90">
           <p>
-            © {new Date().getFullYear()} {businessConfig.agencyName}. All rights reserved.
-            Enquiry-based booking — no automated online charges.
+            © {year} {businessConfig.agencyName}. All rights reserved. Crafted for
+            the love of island living.
           </p>
-          <div className="flex items-center gap-5">
-            <Link href="/travel-info" className="hover:text-[#8CCCE2] transition-colors">
-              Entry Permit Guidelines
-            </Link>
-            <Link href="/dashboard" className="hover:text-[#91BFA9] transition-colors">
-              Customer Portal
-            </Link>
-            <Link href="/admin" className="hover:text-[#91BFA9] transition-colors">
-              Admin
-            </Link>
-          </div>
+          <nav aria-label="Desk" className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+            {DESK_LINKS.map((item) => (
+              <Link key={item.href} href={item.href} className={linkClass}>
+                <span className="text-xs">{item.label}</span>
+              </Link>
+            ))}
+          </nav>
         </div>
       </div>
+
+      {/* Full-Width Animated Lakshadweep Beach Illustration */}
+      <AnimatedIslandFooterArt />
     </footer>
   );
 }

@@ -16,9 +16,24 @@ export const metadata: Metadata = {
 export default async function PackagesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ destination?: string; category?: string }>;
+  searchParams: Promise<{
+    destination?: string;
+    category?: string;
+    date?: string;
+    travellers?: string;
+  }>;
 }) {
   const sp = await searchParams;
+  const safeDate =
+    sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : "";
+  const parsedTravellers = sp.travellers ? Number(sp.travellers) : NaN;
+  const safeTravellers =
+    Number.isInteger(parsedTravellers) &&
+    parsedTravellers >= 1 &&
+    parsedTravellers <= 30
+      ? String(parsedTravellers)
+      : "";
+
   const [user, packagesRes, destinationsRes] = await Promise.all([
     getCurrentNavbarUser(),
     getActivePackages(),
@@ -60,6 +75,8 @@ export default async function PackagesPage({
               destinations={destinationsRes.data}
               initialDestination={sp.destination ?? ""}
               initialCategory={sp.category ?? "All"}
+              initialDate={safeDate}
+              initialTravellers={safeTravellers}
             />
           </div>
         </section>
